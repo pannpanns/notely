@@ -380,6 +380,9 @@ function renderGcalCredsModal() {
   </div>`;
 
   setupGcalDropzone();
+  if (state.gcalCredsTab === 'manual') {
+    setTimeout(() => document.getElementById('gcal-input-client-id')?.focus(), 20);
+  }
 }
 
 window.handleGcalJsonFileSelect = function(input) {
@@ -1935,7 +1938,7 @@ function renderAiModal() {
         <div class="ai-unified-input-panel">
           <div class="ai-field-group">
             <label class="field-label" for="ai-deadline-prompt">Tulis instruksi / tempel teks tugas atau jadwal:</label>
-            <textarea id="ai-deadline-prompt" class="ai-prompt-area" placeholder="Tulis instruksi atau tempel teks jadwal di sini…">${esc(state.deadlineAiPrompt || '')}</textarea>
+            <textarea id="ai-deadline-prompt" class="ai-prompt-area" placeholder="Tulis instruksi atau tempel teks jadwal di sini… (Enter untuk ekstrak, Shift+Enter baris baru)">${esc(state.deadlineAiPrompt || '')}</textarea>
           </div>
 
           ${images.length ? `
@@ -2107,6 +2110,9 @@ function renderAiModal() {
       </div>
     </div>
   </div>`;
+  if (step === 'input') {
+    setTimeout(() => document.getElementById('ai-deadline-prompt')?.focus(), 20);
+  }
 }
 
 // --------------------------------------------------------------------------
@@ -2208,6 +2214,7 @@ function openManualDeadlineModal(editItem = null, defaultDate = null) {
   ]);
 
   window.__manualDeadlineEditingId = item.id || null;
+  setTimeout(() => document.getElementById('manual-dl-title')?.focus(), 20);
 }
 
 // --------------------------------------------------------------------------
@@ -2768,26 +2775,116 @@ document.addEventListener('input', e => {
   }
 });
 
-// Keyboard shortcuts for image lightbox & date details modal (Escape / Left / Right)
+// Keyboard shortcuts for all Deadline & Google Calendar modals (Esc = close, Enter = primary action)
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && document.getElementById('cal-details-modal')) {
-    e.preventDefault();
-    closeCalDetailsModal();
+  if (e.isComposing) return;
+
+  // 1. Image Lightbox (highest layer)
+  if (document.getElementById('ai-image-lightbox')) {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      closeAiImageLightbox();
+    } else if (e.key === 'ArrowLeft') {
+      const imgs = state.deadlineAiImages || [];
+      if (imgs.length > 1) {
+        openAiImageLightbox(((state.deadlineAiLightboxIdx || 0) - 1 + imgs.length) % imgs.length);
+      }
+    } else if (e.key === 'ArrowRight') {
+      const imgs = state.deadlineAiImages || [];
+      if (imgs.length > 1) {
+        openAiImageLightbox(((state.deadlineAiLightboxIdx || 0) + 1) % imgs.length);
+      }
+    }
     return;
   }
-  if (!document.getElementById('ai-image-lightbox')) return;
+
+  // 2. Escape closes active standalone overlays cleanly (top-most first)
   if (e.key === 'Escape') {
-    e.preventDefault();
-    closeAiImageLightbox();
-  } else if (e.key === 'ArrowLeft') {
-    const imgs = state.deadlineAiImages || [];
-    if (imgs.length > 1) {
-      openAiImageLightbox(((state.deadlineAiLightboxIdx || 0) - 1 + imgs.length) % imgs.length);
+    if (document.getElementById('gcal-creds-modal')) {
+      e.preventDefault();
+      closeGcalCredsModal();
+      return;
     }
-  } else if (e.key === 'ArrowRight') {
-    const imgs = state.deadlineAiImages || [];
-    if (imgs.length > 1) {
-      openAiImageLightbox(((state.deadlineAiLightboxIdx || 0) + 1) % imgs.length);
+    if (document.getElementById('gcal-user-guide-modal')) {
+      e.preventDefault();
+      closeGcalUserGuideModal();
+      return;
+    }
+    if (document.getElementById('gcal-connect-modal')) {
+      e.preventDefault();
+      closeGcalModal();
+      return;
+    }
+    if (document.getElementById('deadline-ai-modal')) {
+      e.preventDefault();
+      closeAiImageLightbox();
+      document.getElementById('deadline-ai-modal')?.remove();
+      return;
+    }
+    if (document.getElementById('cal-details-modal')) {
+      e.preventDefault();
+      closeCalDetailsModal();
+      return;
+    }
+    if (state.gcalMenuOpen) {
+      e.preventDefault();
+      state.gcalMenuOpen = false;
+      refreshPage();
+      return;
+    }
+    return;
+  }
+
+  // 3. Enter submits primary action on active standalone modals
+  if (e.key === 'Enter' && !e.repeat) {
+    const tag = (e.target?.tagName || '').toLowerCase();
+
+    // AI Deadline Extractor Modal
+    const aiModal = document.getElementById('deadline-ai-modal');
+    if (aiModal) {
+      const step = state.deadlineAiStep || 'input';
+      if (step === 'input') {
+        if (e.target?.id === 'ai-deadline-prompt') {
+          if (e.shiftKey) return; // Shift+Enter = newline
+          e.preventDefault();
+          state.deadlineAiPrompt = e.target.value;
+          runDeadlineAiExtraction();
+          return;
+        }
+        if (tag !== 'button' && tag !== 'a') {
+          e.preventDefault();
+          const promptVal = document.getElementById('ai-deadline-prompt')?.value;
+          if (promptVal !== undefined) state.deadlineAiPrompt = promptVal;
+          runDeadlineAiExtraction();
+        }
+      } else if (step === 'results') {
+        if (tag !== 'button' && tag !== 'textarea' && tag !== 'a') {
+          e.preventDefault();
+          handleClick('save-extracted-deadlines');
+        }
+      }
+      return;
+    }
+
+    // Google Cloud Credentials Modal
+    const credsModal = document.getElementById('gcal-creds-modal');
+    if (credsModal && tag !== 'button' && tag !== 'a') {
+      if (state.gcalCredsTab === 'manual' || state.gcalStatus?.clientId) {
+        e.preventDefault();
+        saveGcalCredsAndAuth();
+      }
+      return;
+    }
+
+    // Date Details Modal (when no button/checkbox focused)
+    const calModal = document.getElementById('cal-details-modal');
+    if (calModal && state.selectedDeadlineDate && tag !== 'button' && tag !== 'input' && tag !== 'a') {
+      e.preventDefault();
+      const targetDate = state.selectedDeadlineDate;
+      closeCalDetailsModal();
+      openManualDeadlineModal(null, targetDate);
+      return;
     }
   }
 });

@@ -1770,19 +1770,22 @@ html, body {
 }
 
 /* Interactive Google Cloud JSON Dropzone & Animations */
+.gcal-modal-body > * {
+  flex-shrink: 0;
+}
 .gcal-drop-zone {
   position: relative;
+  flex-shrink: 0 !important;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 24px 20px !important;
+  padding: 22px 20px !important;
   border: 2px dashed var(--n-border-strong) !important;
   border-radius: 14px !important;
   background: var(--n-surface-subtle) !important;
   box-sizing: border-box !important;
-  overflow: hidden;
   transition: border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease !important;
 }
 .gcal-drop-icon {
@@ -1860,6 +1863,21 @@ html, body {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
   background: rgba(11, 20, 16, 0.56) !important;
+}
+
+/* Crisp in-place modal pop (zero awkward slide-up from bottom) */
+@keyframes modalCleanPop {
+  0% { opacity: 0; transform: scale(0.975); }
+  100% { opacity: 1; transform: scale(1); }
+}
+.modal,
+.modal-spring-mount,
+.manual-deadline-dialog,
+.gcal-modal-card,
+.gcal-creds-modal-card,
+.gcal-guide-modal-card,
+.import-dialog {
+  animation: modalCleanPop 0.16s cubic-bezier(0.22, 1, 0.36, 1) both !important;
 }
 
 /* Prevent duplicate & mount-triggered CSS entrance animations that cause blink/reload flicker */

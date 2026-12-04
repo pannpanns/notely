@@ -1,3 +1,10 @@
+Pembaruan Notely v1.3.21:
+• Perbaikan Kotak Dropzone JSON Google Cloud Terpotong: Menambahkan `flex-shrink: 0` pada seluruh isi body modal Google Cloud agar kotak *Tarik & lepas file JSON* tidak pernah tertekan atau memotong ikon upload di bagian atas.
+• Animasi Transisi Bersih Tanpa Slide-Up dari Bawah: Mengganti animasi slide dari bawah pada perpindahan halaman/tab (`Pengaturan`, `Rekaman`, dll.) menjadi crossfade halus (`opacity`, 120ms), serta mengganti animasi modal menjadi *in-place scale pop* yang tajam dan rapi ala aplikasi desktop native.
+• Pintasan Keyboard `Esc` & `Enter` Menyeluruh di Semua Dialog:
+  - Tekan **`Esc`** untuk langsung menutup dialog apa saja (*Buat dengan AI*, *Tambah/Edit Tugas Manual*, *Konfigurasi Google Cloud*, *Integrasi & Panduan Kalender*, *Detail Tanggal*, *Impor Audio*, *Hapus/Konfirmasi*, *Lightbox Gambar*, dan menu konteks).
+  - Tekan **`Enter`** untuk langsung menjalankan aksi utama (*Ekstrak Jadwal* di dialog AI dengan `Shift+Enter` untuk baris baru, *Tambahkan ke Kalender* pada pratinjau hasil, *Simpan* pada form manual/rename/folder/Google Cloud, *Impor audio* saat file siap, serta konfirmasi dialog), lengkap dengan auto-fokus input otomatis saat modal terbuka.
+
 Pembaruan Notely v1.3.20:
 • Perapian Animasi Kotak Drag & Drop Google Cloud: Menghapus `scale(1.015)` dan shadow luar pada area dropzone agar bingkai saat drag tidak melebar melewati kotak modal; animasi kini tampil bersih di dalam bingkai dengan highlight inner border & ikon melayang halus.
 • Perapian Kesejajaran Dropdown Suara Komputer & Mikrofon Anda: Menyetel `align-items: start` pada `.split-field` dan `align-content: start` pada `.field` sehingga kotak pilihan *Suara komputer* dan *Mikrofon Anda* di Pengaturan → Rekaman sejajar sempurna di garis yang sama.

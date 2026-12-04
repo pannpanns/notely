@@ -130,10 +130,10 @@ function animateNavigation(){
    : page?.firstElementChild;
  surface?.animate?.(
   [
-   {opacity:0.45,transform:'translate3d(0,5px,0)'},
-   {opacity:1,transform:'translate3d(0,0,0)'}
+   {opacity:0.65},
+   {opacity:1}
   ],
-  {duration:165,easing:'cubic-bezier(.22,1,.36,1)'}
+  {duration:120,easing:'ease-out'}
  );
 }
 

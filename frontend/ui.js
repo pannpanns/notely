@@ -1,6 +1,6 @@
 
 'use strict';
-window.APP_VERSION = '1.3.20';
+window.APP_VERSION = '1.3.21';
 /* Notely browser UI prototype. No microphone, system-audio capture, external API,
    model download, or backend operations occur in this file. */
 const paths={
@@ -229,7 +229,24 @@ case 'change-home-language':state.page='settings';state.tab='general';render();b
 document.addEventListener('click',e=>{window.__lastClickEvent=e;const b=e.target.closest('[data-action]');if(b){e.preventDefault();handleClick(b.dataset.action,b.dataset.id,e);return;}if(e.target.classList.contains('overlay'))closeModal();});
 document.addEventListener('change',e=>{const el=e.target;const id=el.dataset.setting;if(id){state.settings[id]=el.type==='checkbox'?el.checked:el.value;persistSettings();if(id==='theme'){applyTheme(state.settings.theme);return;}if(id==='language')toast('Pilihan bahasa tersimpan. Prototipe ini ditulis dalam bahasa Indonesia.');return;}const ch=el.dataset.change;switch(ch){case 'model-group':state.modelGroup=el.value;refreshPage();break;case 'summary-model':state.settings.summaryModel=el.value;persistSettings();refreshPage();break;case 'summary-language':state.settings.summaryLanguage=el.value;persistSettings();break;case 'template':state.settings.template=el.value;persistSettings();break;}});
 document.addEventListener('input',e=>{const el=e.target;if(el.id==='sidebar-search'){state.search=el.value;document.getElementById('meeting-list').innerHTML=meetingList();}else if(el.id==='meeting-context'){getMeeting().context=el.value;if(getMeeting().type==='Simulasi')saveDemos();}else if(el.id==='api-key'){state.apiKey=el.value;}else if(el.id==='custom-model'){state.settings.customModel=el.value;persistSettings();}});
-document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();document.getElementById('sidebar-search')?.focus();}if(e.key==='Escape')closeModal();});
+document.addEventListener('keydown',e=>{
+ if(e.isComposing)return;
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();document.getElementById('sidebar-search')?.focus();return;}
+ if(e.key==='Escape'){
+  document.querySelectorAll('.recording-context-menu').forEach(m=>m.remove());
+  if(document.querySelector('#modal-root .modal')){e.preventDefault();closeModal();}
+  return;
+ }
+ if(e.key==='Enter'&&!e.repeat){
+  const dlg=document.querySelector('#modal-root .modal');
+  if(!dlg||dlg.querySelector('[data-action="confirm-real-summary"]'))return;
+  const tag=(e.target?.tagName||'').toLowerCase();
+  if(tag==='textarea'&&!(e.ctrlKey||e.metaKey))return;
+  if(tag==='button'||tag==='a')return;
+  const primary=dlg.querySelector('.modal-actions .button.accent, .modal-actions .button.solid-danger, .modal-actions .button.danger')||dlg.querySelector('.modal-actions .button:last-child');
+  if(primary&&!primary.disabled){e.preventDefault();primary.click();}
+ }
+});
 document.getElementById('audio-file').addEventListener('change',e=>{const f=e.target.files[0];if(f){const u=URL.createObjectURL(f);modal('Audio lokal dipilih',`Berkas: <strong>${esc(f.name)}</strong><br><br>Pratinjau browser dapat memilih audio, tetapi belum melakukan transkripsi. Pemrosesan WAV/FLAC dengan Maleo AI akan terhubung melalui backend pada tahap berikutnya.`,[['Mengerti','close-modal','']]);setTimeout(()=>URL.revokeObjectURL(u),60000);}e.target.value='';});
 render();
 

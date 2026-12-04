@@ -83,8 +83,17 @@ document.addEventListener('click',e=>{
  switch(button.dataset.import){case 'choose':document.getElementById('audio-file').click();break;case 'close':closeAudioImport();break;case 'submit':submitAudioImport();break;}
 });
 document.addEventListener('keydown',e=>{
- if(e.key==='Escape'){hideAudioDrop();closeAudioImport();}
- const dialog=document.getElementById('audio-import-dialog');if(!dialog||e.key!=='Tab')return;
+ if(e.isComposing)return;
+ if(e.key==='Escape'){hideAudioDrop();closeAudioImport();return;}
+ const dialog=document.getElementById('audio-import-dialog');if(!dialog)return;
+ if(e.key==='Enter'&&!e.repeat){
+  const tag=(e.target?.tagName||'').toLowerCase();
+  if(tag!=='button'&&tag!=='a'){
+   const submit=dialog.querySelector('[data-import="submit"]');
+   if(submit&&!submit.disabled){e.preventDefault();submitAudioImport();return;}
+  }
+ }
+ if(e.key!=='Tab')return;
  const items=[...dialog.querySelectorAll('button:not(:disabled),select:not(:disabled),input:not(:disabled)')];
  if(!items.length){e.preventDefault();return;}
  const first=items[0],last=items[items.length-1];
