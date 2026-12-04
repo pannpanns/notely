@@ -292,10 +292,10 @@ function renderGcalCredsModal() {
       <!-- Tab Content -->
       ${state.gcalCredsTab !== 'manual' ? `
         <!-- Tab 1: Dropzone JSON -->
-        <div class="gcal-drop-zone" id="gcal-creds-dropzone" onclick="document.getElementById('gcal-json-file-input').click()">
-          ${icon('folder')}
-          <strong>Tarik &amp; lepas file <code>client_secret_*.json</code> ke sini</strong>
-          <p>atau klik untuk memilih file hasil download dari Google Cloud Console</p>
+        <div class="gcal-drop-zone ${clientId ? 'has-file' : ''}" id="gcal-creds-dropzone" onclick="document.getElementById('gcal-json-file-input').click()">
+          <div class="gcal-drop-icon">${icon(clientId ? 'check' : 'upload')}</div>
+          <strong class="gcal-drop-heading">Tarik &amp; lepas file <code>client_secret_*.json</code> ke sini</strong>
+          <p class="gcal-drop-sub">atau klik untuk memilih file hasil download dari Google Cloud Console</p>
           ${clientId ? `
             <div class="gcal-loaded-pill">
               ✓ Client ID terpasang: <strong>${esc(clientId.slice(0, 30))}...</strong>
@@ -389,6 +389,12 @@ window.handleGcalJsonFileSelect = function(input) {
 };
 
 function parseAndApplyGcalJsonFile(file) {
+  if (!file) return;
+  const name = String(file.name || '').toLowerCase();
+  if (name && !name.endsWith('.json') && file.type && !file.type.includes('json')) {
+    toast('Format file tidak sesuai. Pilih atau tarik file client_secret_*.json dari Google Cloud Console.');
+    return;
+  }
   const reader = new FileReader();
   reader.onload = async (e) => {
     try {
@@ -410,6 +416,11 @@ function parseAndApplyGcalJsonFile(file) {
       if (secInput && csec) secInput.value = csec;
 
       renderGcalCredsModal();
+      const loadedZone = document.getElementById('gcal-creds-dropzone');
+      if (loadedZone) {
+        loadedZone.classList.add('drop-success');
+        setTimeout(() => loadedZone.classList.remove('drop-success'), 750);
+      }
       toast('✓ File kredensial Google berhasil dimuat!');
     } catch (err) {
       alertError(err);
@@ -419,16 +430,62 @@ function parseAndApplyGcalJsonFile(file) {
 }
 
 function setupGcalDropzone() {
+  const modal = document.getElementById('gcal-creds-modal');
   const zone = document.getElementById('gcal-creds-dropzone');
-  if (!zone) return;
-  zone.ondragover = (e) => { e.preventDefault(); zone.classList.add('dragover'); };
-  zone.ondragleave = () => { zone.classList.remove('dragover'); };
-  zone.ondrop = (e) => {
-    e.preventDefault();
-    zone.classList.remove('dragover');
-    const file = e.dataTransfer?.files?.[0];
-    if (file) parseAndApplyGcalJsonFile(file);
+  if (!modal) return;
+  let dragDepth = 0;
+
+  const setDragActive = (active) => {
+    const z = document.getElementById('gcal-creds-dropzone');
+    if (!z) return;
+    z.classList.toggle('dragover', active);
+    const heading = z.querySelector('.gcal-drop-heading');
+    if (heading) {
+      heading.innerHTML = active
+        ? 'Lepaskan file <code>client_secret_*.json</code> sekarang'
+        : 'Tarik &amp; lepas file <code>client_secret_*.json</code> ke sini';
+    }
   };
+
+  modal.ondragenter = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    dragDepth++;
+    if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+    setDragActive(true);
+  };
+  modal.ondragover = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+    setDragActive(true);
+  };
+  modal.ondragleave = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    dragDepth = Math.max(0, dragDepth - 1);
+    if (dragDepth === 0 || (e.relatedTarget && !modal.contains(e.relatedTarget))) {
+      dragDepth = 0;
+      setDragActive(false);
+    }
+  };
+  modal.ondrop = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    dragDepth = 0;
+    setDragActive(false);
+    const file = e.dataTransfer?.files?.[0];
+    if (file) {
+      parseAndApplyGcalJsonFile(file);
+    }
+  };
+  if (zone) {
+    zone.ondragover = (e) => {
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+      setDragActive(true);
+    };
+  }
 }
 
 async function saveGcalCredsAndAuth() {

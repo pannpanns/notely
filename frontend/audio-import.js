@@ -70,10 +70,11 @@ function showAudioDrop(){
  document.body.appendChild(root);
 }
 const isFileDrag=e=>Array.from(e.dataTransfer?.types||[]).includes('Files');
-document.addEventListener('dragenter',e=>{if(!isFileDrag(e))return;e.preventDefault();audioImport.depth++;showAudioDrop();});
-document.addEventListener('dragover',e=>{if(!isFileDrag(e))return;e.preventDefault();e.dataTransfer.dropEffect=audioImport.busy?'none':'copy';showAudioDrop();});
-document.addEventListener('dragleave',e=>{if(!isFileDrag(e)&&!audioImport.depth)return;audioImport.depth=Math.max(0,audioImport.depth-1);if(!audioImport.depth)hideAudioDrop();});
-document.addEventListener('drop',e=>{if(!isFileDrag(e)&&!audioImport.depth)return;e.preventDefault();hideAudioDrop();if(document.getElementById('setup-wizard'))return;selectImportFiles(Array.from(e.dataTransfer?.files||[]));});
+const isOtherDropModalOpen=()=>Boolean(document.getElementById('gcal-creds-modal')||document.getElementById('deadline-ai-modal'));
+document.addEventListener('dragenter',e=>{if(!isFileDrag(e)||isOtherDropModalOpen())return;e.preventDefault();audioImport.depth++;showAudioDrop();});
+document.addEventListener('dragover',e=>{if(!isFileDrag(e)||isOtherDropModalOpen())return;e.preventDefault();e.dataTransfer.dropEffect=audioImport.busy?'none':'copy';showAudioDrop();});
+document.addEventListener('dragleave',e=>{if(isOtherDropModalOpen()){hideAudioDrop();return;}if(!isFileDrag(e)&&!audioImport.depth)return;audioImport.depth=Math.max(0,audioImport.depth-1);if(!audioImport.depth)hideAudioDrop();});
+document.addEventListener('drop',e=>{if(isOtherDropModalOpen()){hideAudioDrop();return;}if(!isFileDrag(e)&&!audioImport.depth)return;e.preventDefault();hideAudioDrop();if(document.getElementById('setup-wizard'))return;selectImportFiles(Array.from(e.dataTransfer?.files||[]));});
 window.addEventListener('blur',hideAudioDrop);
 document.addEventListener('dragend',hideAudioDrop);
 document.getElementById('audio-file').addEventListener('change',e=>{const files=Array.from(e.target.files||[]);e.target.value='';if(files.length)selectImportFiles(files);});

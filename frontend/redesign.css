@@ -1769,6 +1769,78 @@ html, body {
   align-items: center;
 }
 
+/* Interactive Google Cloud JSON Dropzone & Animations */
+.gcal-drop-zone {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 24px 20px !important;
+  border: 2px dashed var(--n-border-strong) !important;
+  border-radius: 14px !important;
+  background: var(--n-surface-subtle) !important;
+  transition: border-color 0.18s ease, background 0.18s ease, transform 0.2s var(--ease-spring), box-shadow 0.2s ease !important;
+}
+.gcal-drop-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--n-accent-soft);
+  border: 1px solid var(--n-accent-border);
+  color: var(--n-accent);
+  display: grid;
+  place-items: center;
+  margin-bottom: 4px;
+  transition: transform 0.22s var(--ease-spring), background 0.18s ease, color 0.18s ease;
+}
+.gcal-drop-icon svg {
+  width: 21px !important;
+  height: 21px !important;
+  margin: 0 !important;
+}
+.gcal-drop-zone:hover {
+  border-color: var(--n-accent) !important;
+  background: var(--n-accent-tint) !important;
+}
+.gcal-drop-zone:hover .gcal-drop-icon {
+  transform: translate3d(0, -2px, 0) scale(1.05);
+}
+.gcal-drop-zone.dragover {
+  border-color: var(--n-accent) !important;
+  background: var(--n-accent-soft) !important;
+  transform: scale(1.015);
+  box-shadow: 0 0 0 4px rgba(24, 120, 108, 0.16), var(--n-shadow-md) !important;
+}
+.gcal-drop-zone.dragover .gcal-drop-icon {
+  background: var(--n-accent) !important;
+  color: #ffffff !important;
+  border-color: var(--n-accent) !important;
+  animation: gcalDropFloat 0.85s ease-in-out infinite;
+}
+.gcal-drop-zone.drop-success {
+  border-color: #16a34a !important;
+  animation: gcalDropPop 0.42s var(--ease-spring);
+}
+.gcal-drop-zone.has-file .gcal-drop-icon {
+  background: rgba(22, 163, 74, 0.14);
+  border-color: rgba(22, 163, 74, 0.35);
+  color: #16a34a;
+}
+.gcal-loaded-pill {
+  animation: gcalDropPop 0.32s var(--ease-spring) both;
+}
+@keyframes gcalDropFloat {
+  0%, 100% { transform: translate3d(0, -2px, 0) scale(1.06); }
+  50% { transform: translate3d(0, -8px, 0) scale(1.1); }
+}
+@keyframes gcalDropPop {
+  0% { transform: scale(0.96); opacity: 0.7; }
+  60% { transform: scale(1.02); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
 /* ==========================================================================
    12. 60 FPS GPU-ONLY INTERACTIVE MOTION (ZERO BLUR, ZERO DOUBLE-ANIMATION)
    ========================================================================== */
@@ -2523,6 +2595,62 @@ html, body {
 :root[data-theme="dark"] .confirm-banner p {
   color: var(--n-ink-2) !important;
 }
+:root[data-theme="dark"] .gcal-drop-zone:hover {
+  border-color: var(--n-accent) !important;
+  background: rgba(34, 168, 152, 0.1) !important;
+}
+:root[data-theme="dark"] .gcal-drop-zone.dragover {
+  border-color: #34d399 !important;
+  background: rgba(34, 168, 152, 0.18) !important;
+  box-shadow: 0 0 0 4px rgba(52, 211, 153, 0.2), 0 12px 30px rgba(0, 0, 0, 0.4) !important;
+}
+:root[data-theme="dark"] .gcal-drop-zone.has-file .gcal-drop-icon {
+  background: rgba(52, 211, 153, 0.16) !important;
+  border-color: rgba(52, 211, 153, 0.36) !important;
+  color: #6ee7b7 !important;
+}
+
+/* Crisp Pure White Text Inside Update Dialog in Dark Mode */
+#notely-update-dialog::backdrop {
+  background: rgba(8, 15, 12, 0.62) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+:root[data-theme="dark"] #notely-update-dialog {
+  background: var(--n-surface) !important;
+  border: 1px solid var(--n-border-strong) !important;
+  color: #ffffff !important;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65) !important;
+}
+:root[data-theme="dark"] #notely-update-dialog .update-header-text h2,
+:root[data-theme="dark"] #notely-update-dialog .update-notes-card,
+:root[data-theme="dark"] #notely-update-dialog .update-notes-card p,
+:root[data-theme="dark"] #notely-update-dialog .update-notes-list,
+:root[data-theme="dark"] #notely-update-dialog .update-notes-list li,
+:root[data-theme="dark"] #notely-update-dialog .update-notes-list strong,
+:root[data-theme="dark"] #notely-update-dialog .update-notes-empty,
+:root[data-theme="dark"] #notely-update-dialog .update-desc,
+:root[data-theme="dark"] #notely-update-dialog .update-desc span,
+:root[data-theme="dark"] #notely-update-dialog .update-progress-metrics,
+:root[data-theme="dark"] #notely-update-dialog .update-progress-metrics span,
+:root[data-theme="dark"] #notely-update-dialog .update-status-msg,
+:root[data-theme="dark"] #notely-update-dialog .update-tag.current,
+:root[data-theme="dark"] #notely-update-dialog .update-btn-later {
+  color: #ffffff !important;
+}
+:root[data-theme="dark"] #notely-update-dialog .update-notes-heading {
+  color: #5eead4 !important;
+}
+:root[data-theme="dark"] #notely-update-dialog .update-desc svg {
+  color: #5eead4 !important;
+}
+:root[data-theme="dark"] #notely-update-dialog .update-tag-arrow {
+  color: #9db4a9 !important;
+}
+:root[data-theme="dark"] #notely-update-dialog .update-progress-track {
+  background: #1d302a !important;
+}
+
 :root[data-theme="dark"] .toast {
   background: #1a2d27 !important;
   border: 1px solid var(--n-accent-border) !important;
