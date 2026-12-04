@@ -225,13 +225,15 @@ html, body {
 
 .sidebar .brand {
   height: 44px !important;
-  margin: 0 6px 16px !important;
-  padding: 0 4px;
+  margin: 0 2px 16px !important;
+  padding: 0 6px !important;
   gap: 11px !important;
   font-size: 20px !important;
   font-weight: 700 !important;
   letter-spacing: -0.5px !important;
   color: var(--n-ink) !important;
+  background: transparent !important;
+  border-radius: 10px !important;
 }
 .sidebar .brand-logo {
   width: 34px !important;
@@ -270,7 +272,15 @@ html, body {
   color: var(--n-ink) !important;
 }
 
+.sidebar .sidebar-scroll {
+  position: relative;
+  padding-right: 0 !important;
+  margin-right: 0 !important;
+}
+
 .sidebar .navlink {
+  position: relative;
+  z-index: 1;
   height: 38px;
   padding: 0 12px !important;
   margin: 0 0 3px !important;
@@ -279,26 +289,28 @@ html, body {
   font-weight: 550 !important;
   color: var(--n-ink-2) !important;
   gap: 11px !important;
+  transform: none !important;
 }
 .sidebar .navlink svg {
   width: 17px !important;
   height: 17px !important;
   color: var(--n-ink-muted);
-  transition: color 0.16s ease, transform 0.22s var(--ease-pop);
+  transition: color 0.16s ease, transform 0.2s var(--ease-spring);
 }
 .sidebar .navlink:hover {
   background: rgba(255, 255, 255, 0.72) !important;
   color: var(--n-ink) !important;
+  transform: none !important;
 }
 .sidebar .navlink:hover svg {
   color: var(--n-accent);
-  transform: scale(1.08);
+  transform: scale(1.06);
 }
 .sidebar .navlink.active {
   background: var(--n-surface) !important;
   color: var(--n-accent-deep) !important;
   font-weight: 650 !important;
-  box-shadow: var(--n-shadow-xs), inset 0 0 0 1px var(--n-border);
+  box-shadow: var(--n-shadow-xs), inset 0 0 0 1px var(--n-border) !important;
 }
 .sidebar .navlink.active svg {
   color: var(--n-accent);
@@ -309,6 +321,32 @@ html, body {
   bottom: 24%;
   width: 3px;
   border-radius: 4px;
+}
+.sidebar .navlink.active.is-gliding {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+.sidebar .navlink.active.is-gliding::before {
+  opacity: 0 !important;
+}
+.nav-glide-pill {
+  position: absolute;
+  z-index: 0;
+  border-radius: 10px;
+  background: var(--n-surface);
+  box-shadow: var(--n-shadow-xs), inset 0 0 0 1px var(--n-border);
+  pointer-events: none;
+  will-change: transform;
+}
+.nav-glide-pill::before {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 24%;
+  bottom: 24%;
+  width: 3px;
+  border-radius: 4px;
+  background: var(--n-accent);
 }
 
 .sidebar .list-label {
@@ -1255,17 +1293,76 @@ html, body {
   box-sizing: border-box !important;
 }
 .settings-inner .top-heading {
-  height: 70px !important;
+  height: 68px !important;
   padding: 0 !important;
   background: transparent !important;
   border-bottom: 1px solid var(--n-border) !important;
 }
 .settings-inner .tabs {
-  height: 50px !important;
+  position: relative;
+  height: 48px !important;
   padding: 0 !important;
   background: transparent !important;
   border-bottom: 1px solid var(--n-border) !important;
-  gap: 8px !important;
+  align-items: stretch !important;
+  gap: 4px !important;
+}
+.settings-inner .tab {
+  height: 100% !important;
+  padding: 0 15px !important;
+  border-radius: 8px 8px 0 0 !important;
+  background: transparent !important;
+}
+.settings-inner .tab:hover {
+  background: var(--n-surface-hover) !important;
+}
+.settings-inner .tab.active:after {
+  bottom: 0 !important;
+  height: 2.5px !important;
+  background: var(--n-accent) !important;
+  border-radius: 2px 2px 0 0;
+}
+.settings-inner .tab.active.is-gliding:after {
+  opacity: 0 !important;
+}
+.tab-glide-bar {
+  position: absolute;
+  bottom: 0;
+  height: 2.5px;
+  background: var(--n-accent);
+  border-radius: 2px 2px 0 0;
+  pointer-events: none;
+  z-index: 3;
+  transform-origin: left center;
+  will-change: transform;
+}
+.segmented,
+.gcal-tabs-container {
+  position: relative;
+}
+.segmented button,
+.gcal-tab-btn {
+  position: relative;
+  z-index: 1;
+}
+.segmented button.active.is-gliding,
+.gcal-tab-btn.active.is-gliding {
+  background: transparent !important;
+  box-shadow: none !important;
+  border-color: transparent !important;
+}
+.seg-glide-pill {
+  position: absolute;
+  z-index: 0;
+  border-radius: 7px;
+  background: var(--n-surface);
+  box-shadow: 0 1px 4px rgba(18, 44, 34, 0.08);
+  pointer-events: none;
+  transform-origin: left center;
+  will-change: transform;
+}
+.deadlines-page.calendar-view-fixed .calendar-cell {
+  max-height: none !important;
 }
 .settings-inner .settings-body {
   max-width: 100% !important;
@@ -1684,8 +1781,9 @@ html, body {
   background: rgba(11, 20, 16, 0.56) !important;
 }
 
-/* Prevent duplicate CSS entrance animations from colliding with navigation-motion.js */
+/* Prevent duplicate & mount-triggered CSS entrance animations that cause blink/reload flicker */
 #main-page > *,
+.calm-home,
 .calm-home .eyebrow,
 .calm-home .home-greeting h1,
 .calm-home .home-greeting p,
@@ -1696,8 +1794,17 @@ html, body {
 .local-model,
 .model-card,
 .ai-mode,
+.settings-page,
 .settings-body,
-.deadline-card {
+.note-header,
+.deadlines-body,
+.deadlines-body.view-slide-left,
+.deadlines-body.view-slide-right,
+.deadline-card,
+.tabbed-notes .transcript-pane:not([hidden]),
+.tabbed-notes .summary-pane:not([hidden]),
+.tabbed-notes [role=tabpanel]:not([hidden]),
+[role="tabpanel"]:not([hidden]) {
   animation: none !important;
 }
 
@@ -1791,7 +1898,7 @@ html, body {
   border-color: var(--n-border) !important;
 }
 :root[data-theme="dark"] .brand {
-  background: var(--n-surface) !important;
+  background: transparent !important;
   color: var(--n-ink) !important;
 }
 :root[data-theme="dark"] .navlink {
@@ -1804,6 +1911,19 @@ html, body {
 :root[data-theme="dark"] .navlink.active {
   background: var(--n-accent-soft) !important;
   color: var(--n-accent-deep) !important;
+  box-shadow: inset 0 0 0 1px var(--n-accent-border) !important;
+}
+:root[data-theme="dark"] .navlink.active.is-gliding {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+:root[data-theme="dark"] .nav-glide-pill {
+  background: var(--n-accent-soft) !important;
+  box-shadow: inset 0 0 0 1px var(--n-accent-border) !important;
+}
+:root[data-theme="dark"] .seg-glide-pill {
+  background: var(--n-surface) !important;
+  box-shadow: inset 0 0 0 1px var(--n-border-strong) !important;
 }
 :root[data-theme="dark"] .sidebar-bottom {
   border-top-color: var(--n-border) !important;
@@ -1890,6 +2010,21 @@ html, body {
   background: var(--n-surface) !important;
   border-color: var(--n-border) !important;
   color: var(--n-ink) !important;
+}
+:root[data-theme="dark"] .settings-inner .top-heading,
+:root[data-theme="dark"] .settings-inner .tabs {
+  background: transparent !important;
+  border-bottom-color: var(--n-border) !important;
+}
+:root[data-theme="dark"] .settings-inner .tab {
+  color: var(--n-ink-2) !important;
+}
+:root[data-theme="dark"] .settings-inner .tab:hover {
+  background: var(--n-surface-hover) !important;
+  color: var(--n-ink) !important;
+}
+:root[data-theme="dark"] .settings-inner .tab.active {
+  color: var(--n-accent-deep) !important;
 }
 :root[data-theme="dark"] .top-heading h1,
 :root[data-theme="dark"] .calm-home h1,

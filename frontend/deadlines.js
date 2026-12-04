@@ -765,6 +765,9 @@ async function syncSingleDeadlineGcal(item, autoOpen = true) {
         api('/deadlines/save', { item }).catch(() => {});
       }
       refreshPage();
+      if (state.selectedDeadlineDate && document.getElementById('cal-details-modal')) {
+        openCalDetailsModal(state.selectedDeadlineDate);
+      }
 
       if (autoOpen && targetLink) {
         openExternalUrl(targetLink);
@@ -850,6 +853,7 @@ async function syncAllDeadlinesGcal() {
 
 // Load deadlines from persistent storage
 async function loadDeadlinesData() {
+  const prevSig = JSON.stringify(state.deadlines || []);
   try {
     if (typeof api === 'function' && engine.ready) {
       const data = await api('/deadlines');
@@ -886,7 +890,8 @@ async function loadDeadlinesData() {
     const local = safeStore.get('notelyDeadlines');
     if (Array.isArray(local)) state.deadlines = local;
   }
-  if (state.page === 'home' || state.page === 'deadlines') {
+  const nextSig = JSON.stringify(state.deadlines || []);
+  if (nextSig !== prevSig && (state.page === 'home' || state.page === 'deadlines')) {
     refreshPage();
   }
 }
@@ -1023,10 +1028,14 @@ async function completeAndRemoveDeadlineWithAnimation(id) {
     await removeDeadline(id);
     if (state.selectedDeadlineDate) {
       const remaining = state.deadlines.filter(x => x.deadline === state.selectedDeadlineDate);
-      if (!remaining.length) state.selectedDeadlineDate = null;
+      if (!remaining.length) {
+        closeCalDetailsModal();
+      } else {
+        openCalDetailsModal(state.selectedDeadlineDate);
+      }
     }
     toast(`Tugas "${d.title}" selesai dan telah dibersihkan dari jadwal.`);
-    refreshPage();
+    updateDeadlinesBodyOnly();
   }, 360);
 }
 
@@ -1041,7 +1050,10 @@ async function toggleDeadline(id) {
     }
   } catch (e) {}
   safeStore.set('notelyDeadlines', state.deadlines);
-  refreshPage();
+  updateDeadlinesBodyOnly();
+  if (state.selectedDeadlineDate && document.getElementById('cal-details-modal')) {
+    openCalDetailsModal(state.selectedDeadlineDate);
+  }
 }
 
 // Helper: Calculate countdown / relative status
@@ -1220,11 +1232,9 @@ function deadlinesPage() {
       </div>` : ''}
     </div>
 
-    <div class="deadlines-body view-slide-${state.deadlineViewDir || 'left'}">
+    <div class="deadlines-body">
       ${state.deadlineView === 'calendar' ? renderDeadlineCalendar() : renderDeadlineList(filtered)}
     </div>
-
-    ${state.selectedDeadlineDate ? renderDateDetailsModal(state.selectedDeadlineDate) : ''}
   </div>`;
 }
 
@@ -1580,14 +1590,23 @@ function renderDeadlineList(tasks) {
 }
 
 // --------------------------------------------------------------------------
-// DATE DETAILS MODAL (when clicking a calendar cell)
+// DATE DETAILS MODAL (Standalone overlay — zero calendar re-render / blink!)
 // --------------------------------------------------------------------------
-function renderDateDetailsModal(dateStr) {
+function openCalDetailsModal(dateStr) {
+  state.selectedDeadlineDate = dateStr;
   const tasks = state.deadlines.filter(d => d.deadline === dateStr);
   const formattedDate = formatIndoDate(dateStr);
 
-  return `<div class="overlay" data-action="close-cal-details">
-    <div class="modal cal-details-modal" onclick="event.stopPropagation()">
+  let modalEl = document.getElementById('cal-details-modal');
+  if (!modalEl) {
+    modalEl = document.createElement('div');
+    modalEl.id = 'cal-details-modal';
+    modalEl.className = 'overlay';
+    modalEl.setAttribute('data-action', 'close-cal-details');
+    document.body.appendChild(modalEl);
+  }
+
+  modalEl.innerHTML = `<div class="modal cal-details-modal" onclick="event.stopPropagation()">
       <div class="modal-head-row">
         <div>
           <span class="eyebrow">TENGGAT TANGGAL</span>
@@ -1598,7 +1617,6 @@ function renderDateDetailsModal(dateStr) {
 
       <div class="cal-modal-tasks">
         ${tasks.length ? tasks.map(t => {
-          const st = getDeadlineStatus(t.deadline, t.time, t.status);
           const isDone = t.status === 'completed';
           const hasGcal = !!t.gcal_event_id;
 
@@ -1629,8 +1647,48 @@ function renderDateDetailsModal(dateStr) {
         <button class="button small accent" data-action="open-manual-deadline-date" data-id="${esc(dateStr)}">${icon('plus')} Tambah tugas pada tanggal ini</button>
         <button class="button small" data-action="close-cal-details">Tutup</button>
       </div>
-    </div>
-  </div>`;
+    </div>`;
+}
+
+function closeCalDetailsModal() {
+  state.selectedDeadlineDate = null;
+  const modalEl = document.getElementById('cal-details-modal');
+  if (modalEl) modalEl.remove();
+}
+
+function getFilteredDeadlines() {
+  const all = state.deadlines || [];
+  const q = (state.deadlineSearch || '').toLowerCase().trim();
+  return all.filter(d => {
+    const matchQuery = !q || (d.title + ' ' + (d.course || '') + ' ' + (d.description || '')).toLowerCase().includes(q);
+    if (!matchQuery) return false;
+    const st = getDeadlineStatus(d.deadline, d.time, d.status);
+    if (state.deadlineFilter === 'upcoming') return d.status !== 'completed' && !st.isOverdue;
+    if (state.deadlineFilter === 'urgent') return d.status !== 'completed' && st.urgent;
+    if (state.deadlineFilter === 'completed') return d.status === 'completed';
+    if (state.deadlineFilter === 'overdue') return d.status !== 'completed' && st.isOverdue;
+    return true;
+  });
+}
+
+function updateDeadlinesBodyOnly() {
+  const container = document.querySelector('.deadlines-body');
+  if (!container) {
+    if (state.page === 'deadlines') refreshPage();
+    return;
+  }
+  container.innerHTML = state.deadlineView === 'calendar'
+    ? renderDeadlineCalendar()
+    : renderDeadlineList(getFilteredDeadlines());
+  document.querySelectorAll('.deadline-filter-pills .filter-pill').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.id === state.deadlineFilter);
+  });
+  const countActive = (state.deadlines || []).filter(d => d.status !== 'completed').length;
+  const countUrgent = (state.deadlines || []).filter(d => d.status !== 'completed' && getDeadlineStatus(d.deadline, d.time, d.status).urgent).length;
+  const sub = document.querySelector('.deadlines-title-area p');
+  if (sub) {
+    sub.innerHTML = `${countActive} tugas aktif · ${countUrgent ? `<strong class="urgent-text">${countUrgent} mendesak</strong>` : 'Semua terkendali'}`;
+  }
 }
 
 // --------------------------------------------------------------------------
@@ -2111,12 +2169,14 @@ handleClick = function(action, id) {
   if (action === 'filter-deadline') {
     state.deadlineFilter = id;
     state.gcalMenuOpen = false;
-    refreshPage();
+    updateDeadlinesBodyOnly();
     return;
   }
   if (action === 'clear-deadline-search') {
     state.deadlineSearch = '';
-    refreshPage();
+    const inp = document.getElementById('deadline-search-input');
+    if (inp) inp.value = '';
+    updateDeadlinesBodyOnly();
     return;
   }
 
@@ -2277,7 +2337,7 @@ handleClick = function(action, id) {
     return;
   }
 
-  // Calendar Month Navigation
+  // Calendar Month Navigation (in-place update — zero page blink)
   if (action === 'cal-prev') {
     if (state.calendarMonth === 0) {
       state.calendarMonth = 11;
@@ -2286,7 +2346,7 @@ handleClick = function(action, id) {
       state.calendarMonth -= 1;
     }
     state.gcalMenuOpen = false;
-    refreshPage();
+    updateDeadlinesBodyOnly();
     return;
   }
   if (action === 'cal-next') {
@@ -2297,7 +2357,7 @@ handleClick = function(action, id) {
       state.calendarMonth += 1;
     }
     state.gcalMenuOpen = false;
-    refreshPage();
+    updateDeadlinesBodyOnly();
     return;
   }
   if (action === 'cal-today') {
@@ -2305,18 +2365,16 @@ handleClick = function(action, id) {
     state.calendarYear = now.getFullYear();
     state.calendarMonth = now.getMonth();
     state.gcalMenuOpen = false;
-    refreshPage();
+    updateDeadlinesBodyOnly();
     return;
   }
   if (action === 'select-cal-date') {
-    state.selectedDeadlineDate = id;
     state.gcalMenuOpen = false;
-    refreshPage();
+    openCalDetailsModal(id);
     return;
   }
   if (action === 'close-cal-details') {
-    state.selectedDeadlineDate = null;
-    refreshPage();
+    closeCalDetailsModal();
     return;
   }
 
@@ -2349,13 +2407,17 @@ handleClick = function(action, id) {
       removeDeadline(idToDelete);
       if (state.selectedDeadlineDate) {
         const remaining = state.deadlines.filter(d => d.deadline === state.selectedDeadlineDate);
-        if (!remaining.length) state.selectedDeadlineDate = null;
+        if (!remaining.length) {
+          closeCalDetailsModal();
+        } else {
+          openCalDetailsModal(state.selectedDeadlineDate);
+        }
       }
       toast('✓ Tugas berhasil dihapus.');
       window.__deadlineIdToDelete = null;
     }
     closeModal();
-    refreshPage();
+    updateDeadlinesBodyOnly();
     return;
   }
   if (action === 'edit-deadline') {
@@ -2498,7 +2560,7 @@ handleClick = function(action, id) {
     return;
   }
   if (action === 'open-manual-deadline-date') {
-    state.selectedDeadlineDate = null;
+    closeCalDetailsModal();
     openManualDeadlineModal(null, id);
     return;
   }
@@ -2649,8 +2711,13 @@ document.addEventListener('input', e => {
   }
 });
 
-// Keyboard shortcuts for image lightbox (Escape / Left / Right)
+// Keyboard shortcuts for image lightbox & date details modal (Escape / Left / Right)
 document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && document.getElementById('cal-details-modal')) {
+    e.preventDefault();
+    closeCalDetailsModal();
+    return;
+  }
   if (!document.getElementById('ai-image-lightbox')) return;
   if (e.key === 'Escape') {
     e.preventDefault();
