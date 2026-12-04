@@ -1,3 +1,9 @@
+Pembaruan Notely v1.3.16:
+• Mode Gelap (Dark Mode) Lengkap & Halus: Menghadirkan palet *Deep Pine & Forest Teal* di seluruh halaman, modal, kalender, catatan, dan pengaturan, lengkap dengan tombol ganti tema cepat (Matahari/Bulan) di bilah atas dengan animasi *radial reveal* serta pilihan tema (*Terang / Gelap / Ikuti sistem*) di Pengaturan → Umum.
+• Perbaikan Layar Loading Awal (Tunggu Hingga Siap, Tanpa Tombol Prematur): Memperbaiki bug CSP yang sebelumnya menampilkan tombol *Lanjutkan ke Beranda* & *Coba Lagi* saat loading masih berjalan; kini pengguna diarahkan menunggu dengan nyaman, dan tombol pemulihan hanya muncul jika proses benar-benar macet (>45 detik) atau terjadi error.
+• Panduan Langkah-demi-Langkah Google Cloud dengan Tautan Langsung: Melengkapi dialog *Konfigurasi Google Cloud (Developer)* dengan panduan 5 langkah bernomor beserta tombol tautan langsung di setiap langkah (Buat Project, Aktifkan Calendar API, OAuth Audience / Test Users, Buat OAuth Client ID, dan Kelola Credentials).
+• Animasi Interaktif & Fisika Pegas Baru: Menambahkan transisi halaman *blur-morph*, luncuran indikator tab aktif (*FLIP glide*), efek sorotan *spotlight* mengikuti kursor pada kartu, aura bernapas pada layar loading, dan cincin sonar berdenyut pada Floating Recording Dock saat merekam.
+
 Pembaruan Notely v1.3.15:
 • Perbaikan Sidebar Saat Diciutkan (*Collapsed Rail*): Memperbaiki bug teks sidebar yang sebelumnya terpotong/meluber saat sidebar dikecilkan; kini ikon tampil bersih di tengah lengkap dengan tooltip saat di-hover.
 • Pembersihan Sidebar & Pembaruan Beranda: Menghapus bagian *Riwayat rekaman* yang redundan dari sidebar agar navigasi lebih bersih, mengganti label *Catatan terakhir* di Beranda menjadi *Rekaman terakhir*, serta merapikan format tanggal/jam rekaman agar lebih mudah dibaca.

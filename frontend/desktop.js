@@ -14,17 +14,34 @@ async function api(path,payload){
 }
 function alertError(error){toast(String(error?.message||error).slice(0,200));}
 
+let splashStuckTimer=null;
+function clearSplashWatchdog(){
+ if(splashStuckTimer){clearTimeout(splashStuckTimer);splashStuckTimer=null;}
+}
+function armSplashWatchdog(){
+ clearSplashWatchdog();
+ splashStuckTimer=setTimeout(()=>{
+   const splash=document.getElementById('startup-splash');
+   if(!splash||splash.classList.contains('splash-fade-out'))return;
+   showSplashActions('Proses memakan waktu lebih lama dari biasanya. Anda bisa mencoba lagi atau lanjut ke Beranda.');
+ },45000);
+}
+
 function showStartupSplash(){
  if(document.getElementById('startup-splash'))return;
  const el=document.createElement('div');
  el.id='startup-splash';
  el.innerHTML=`
+  <div class="splash-aura" aria-hidden="true"></div>
   <div class="splash-minimal">
     <div class="splash-brand-row">
       <img src="assets/notely.svg" alt="Notely" class="splash-logo-clean">
-      <div class="splash-brand-copy">
-        <span class="splash-brand-name">Notely</span>
-        <span class="splash-version-tag">v${window.APP_VERSION||'1.3.15'}</span>
+      <div class="splash-brand-copy-wrap">
+        <div class="splash-brand-copy">
+          <span class="splash-brand-name">Notely</span>
+          <span class="splash-version-tag">v${window.APP_VERSION||'1.3.16'}</span>
+        </div>
+        <div class="splash-brand-sub">Ruang catatan &amp; transkripsi AI lokal</div>
       </div>
     </div>
 
@@ -33,31 +50,33 @@ function showStartupSplash(){
         <div class="splash-progress-fill indeterminate" id="splash-progress-bar"></div>
       </div>
       <div class="splash-status-line">
-        <span class="splash-status-text" id="splash-status-text">Memulai Notely…</span>
+        <span class="splash-status-text" id="splash-status-text">Mohon tunggu sebentar…</span>
         <span class="splash-percent-text" id="splash-percent-text"></span>
       </div>
-      <div class="splash-substatus-text" id="splash-substatus-text">Menyiapkan komponen lokal dan memeriksa pembaruan</div>
+      <div class="splash-substatus-text" id="splash-substatus-text">Sedang menyiapkan komponen lokal dan memeriksa pembaruan</div>
     </div>
 
-    <div class="splash-meta-row">
+    <div class="splash-meta-row" id="splash-meta-row" hidden>
       <span class="splash-hardware-badge" id="splash-gpu-chip">
         <span class="splash-hw-dot"></span>
-        <span id="splash-gpu-text">Memeriksa perangkat audio & GPU…</span>
+        <span id="splash-gpu-text"></span>
       </span>
     </div>
 
-    <div class="splash-actions" id="splash-actions" style="display:none;">
+    <div class="splash-actions" id="splash-actions" hidden>
       <button class="button" id="splash-skip-btn" type="button">Lanjutkan ke Beranda</button>
       <button class="button accent" id="splash-retry-btn" type="button">Coba Lagi</button>
     </div>
   </div>`;
  document.body.appendChild(el);
+ armSplashWatchdog();
  document.getElementById('splash-skip-btn')?.addEventListener('click',hideStartupSplash);
  document.getElementById('splash-retry-btn')?.addEventListener('click',()=>{
    const act=document.getElementById('splash-actions');
-   if(act)act.style.display='none';
+   if(act)act.setAttribute('hidden','');
    const bar=document.getElementById('splash-progress-bar');
    if(bar){bar.className='splash-progress-fill indeterminate';bar.style.width='';}
+   armSplashWatchdog();
    startup();
  });
 }
@@ -68,6 +87,7 @@ function updateSplash(title,subtitle,percent,gpuText){
  const b=document.getElementById('splash-progress-bar');
  const pct=document.getElementById('splash-percent-text');
  const g=document.getElementById('splash-gpu-text');
+ const meta=document.getElementById('splash-meta-row');
  if(t&&title)t.textContent=title;
  if(s&&subtitle)s.textContent=subtitle;
  if(b){
@@ -82,25 +102,31 @@ function updateSplash(title,subtitle,percent,gpuText){
      if(pct)pct.textContent='';
    }
  }
- if(g&&gpuText)g.textContent=gpuText;
+ if(g&&gpuText){
+   g.textContent=gpuText;
+   if(meta)meta.removeAttribute('hidden');
+ }
+ if(title||typeof percent==='number')armSplashWatchdog();
 }
 
 function showSplashActions(errorMsg){
+ clearSplashWatchdog();
  const s=document.getElementById('splash-status-text');
  const sub=document.getElementById('splash-substatus-text');
  const act=document.getElementById('splash-actions');
  const bar=document.getElementById('splash-progress-bar');
  if(s)s.textContent='Penyiapan Belum Selesai';
  if(sub&&errorMsg)sub.textContent=errorMsg;
- if(bar){bar.className='splash-progress-fill';bar.style.width='100%';bar.style.background='#e28834';}
- if(act)act.style.display='flex';
+ if(bar){bar.className='splash-progress-fill is-error';bar.style.width='100%';}
+ if(act)act.removeAttribute('hidden');
 }
 
 function hideStartupSplash(){
+ clearSplashWatchdog();
  const splash=document.getElementById('startup-splash');
  if(!splash)return;
  splash.classList.add('splash-fade-out');
- setTimeout(()=>splash.remove(),400);
+ setTimeout(()=>splash.remove(),420);
 }
 
 async function prepareModelOnStartup(gpuBadge){

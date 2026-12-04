@@ -1,6 +1,6 @@
 
 'use strict';
-window.APP_VERSION = '1.3.15';
+window.APP_VERSION = '1.3.16';
 /* Notely browser UI prototype. No microphone, system-audio capture, external API,
    model download, or backend operations occur in this file. */
 const paths={
@@ -41,6 +41,8 @@ const paths={
   ellipsis:'<path d="M4 12h.01M12 12h.01M20 12h.01"/>',
   sliders:'<path d="M4 7h16M4 17h16M8 4v6m8 4v6"/>',
   headphones:'<path d="M4 14v-3a8 8 0 0 1 16 0v3M4 14v5h5v-6H4m16 1v5h-5v-6h5"/>',
+  sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>',
+  moon:'<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
 };
 const icon=(name)=>`<svg aria-hidden="true" viewBox="0 0 24 24">${paths[name]||paths.file}</svg>`;
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -62,9 +64,32 @@ const providers={
  openrouter:{name:'OpenRouter',desc:'Beragam model',options:[['custom','Masukkan ID model OpenRouter']]},
  custom:{name:'Server sendiri',desc:'Kompatibel OpenAI',options:[['custom','Masukkan ID model sendiri']]}
 };
-const presets={model:'maleo-turbo',provider:'ollama',summaryModel:'qwen3.5:4b',language:'id',template:'materi',autoSummary:false,saveAudio:true,notify:true,device:'default',mic:'none',livePreview:false};
+const presets={model:'maleo-turbo',provider:'ollama',summaryModel:'qwen3.5:4b',language:'id',theme:'light',template:'materi',autoSummary:false,saveAudio:true,notify:true,device:'default',mic:'none',livePreview:false};
 const safeStore={get(k){try{return JSON.parse(localStorage.getItem(k));}catch{return null;}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch{}}};
 const settings={...presets,...(safeStore.get('notelyDesktopSettings')||{})};
+function resolveTheme(mode){if(mode==='dark')return 'dark';if(mode==='system')return window.matchMedia?.('(prefers-color-scheme: dark)')?.matches?'dark':'light';return 'light';}
+function applyTheme(mode,evt){
+ const resolved=resolveTheme(mode||'light');
+ const commit=()=>{
+  document.documentElement.dataset.theme=resolved;
+  document.documentElement.style.colorScheme=resolved;
+  const btn=document.querySelector('.theme-toggle-btn');
+  if(btn){btn.innerHTML=icon(resolved==='dark'?'sun':'moon');btn.title=resolved==='dark'?'Ganti ke mode terang':'Ganti ke mode gelap';}
+ };
+ const reduce=window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+ if(evt&&typeof document.startViewTransition==='function'&&!reduce){
+  const rect=evt.target?.closest?.('.theme-toggle-btn')?.getBoundingClientRect?.();
+  const x=rect?rect.left+rect.width/2:(evt.clientX||window.innerWidth-40);
+  const y=rect?rect.top+rect.height/2:(evt.clientY||28);
+  document.documentElement.style.setProperty('--vt-x',Math.round(x)+'px');
+  document.documentElement.style.setProperty('--vt-y',Math.round(y)+'px');
+  document.startViewTransition(commit);
+ }else{
+  commit();
+ }
+}
+applyTheme(settings.theme||'light');
+window.matchMedia?.('(prefers-color-scheme: dark)')?.addEventListener?.('change',()=>{if((state?.settings?.theme||settings.theme)==='system')applyTheme('system');});
 for(const [id,list] of Object.entries(settings.providerModels||{})){if(providers[id]&&Array.isArray(list))providers[id].options=list.map(m=>[m,m]);}
 let savedDemo=null;
 const meetings=[...SEED.map(m=>({...m,rows:m.rows.map(r=>[...r])})),...(Array.isArray(savedDemo)?savedDemo:[])];
@@ -89,7 +114,7 @@ function sidebar(){const active=state.page;return `<aside class="sidebar">
  <button class="sidebtn neutral tiny" data-action="about" title="Tentang">${icon('info')} <span>Tentang</span></button>
  <div class="version">Notely · Desktop ${window.APP_VERSION}</div></div></aside>`;}
 function meetingList(){const q=state.search.trim().toLowerCase();const filtered=meetings.filter(m=>(m.title+' '+m.rows.map(r=>r[1]).join(' ')).toLowerCase().includes(q));return filtered.length?filtered.slice().reverse().map(m=>`<button class="meeting-link ${state.page==='notes'&&state.selected===m.id?'active':''}" data-action="open-note" data-id="${esc(m.id)}">${icon('file')}<div><strong>${esc(m.title)}</strong><span>${esc(m.when)}${m.type==='Simulasi'?' · Demo':''}</span></div></button>`).join(''):`<div class="no-search">Tidak ada catatan yang cocok.</div>`;}
-function appStrip(){const pageTitle={home:'Beranda',notes:'Catatan Rekaman',recordings:'Semua Rekaman',deadlines:'Tenggat Tugas',settings:'Pengaturan'}[state.page]||'Desktop';const gcalOn=!!state.gcalStatus?.connected;return `<div class="app-strip"><span class="strip-crumb"><strong>Notely</strong><span class="strip-sep">/</span><span>${pageTitle}</span></span><div class="strip-status-stack"><span class="preview-note"><span class="dot"></span>${window.__notelyStatus||'Menghubungkan mesin transkripsi…'}</span><span class="gcal-strip-indicator ${gcalOn?'connected':'disconnected'}" id="gcal-strip-indicator" aria-label="Status Google Calendar"><span class="gcal-strip-dot"></span><span>Google Calendar</span></span></div></div>`;}
+function appStrip(){const pageTitle={home:'Beranda',notes:'Catatan Rekaman',recordings:'Semua Rekaman',deadlines:'Tenggat Tugas',settings:'Pengaturan'}[state.page]||'Desktop';const gcalOn=!!state.gcalStatus?.connected;const isDark=resolveTheme(state.settings.theme||'light')==='dark';return `<div class="app-strip"><span class="strip-crumb"><strong>Notely</strong><span class="strip-sep">/</span><span>${pageTitle}</span></span><div class="strip-right-group"><button type="button" class="theme-toggle-btn" data-action="toggle-theme" title="${isDark?'Ganti ke mode terang':'Ganti ke mode gelap'}" aria-label="Ganti tema">${icon(isDark?'sun':'moon')}</button><div class="strip-status-stack"><span class="preview-note"><span class="dot"></span>${window.__notelyStatus||'Menghubungkan mesin transkripsi…'}</span><span class="gcal-strip-indicator ${gcalOn?'connected':'disconnected'}" id="gcal-strip-indicator" aria-label="Status Google Calendar"><span class="gcal-strip-dot"></span><span>Google Calendar</span></span></div></div></div>`;}
 function render(){document.getElementById('root').innerHTML=`<div class="app">${sidebar()}<main class="workspace">${appStrip()}<div class="page" id="main-page">${renderPage()}</div></main></div>`;if(state.recording)updateTimer();}
 function renderPage(){if(state.page==='recordings')return recordingsPage();if(state.page==='home')return homePage();if(state.page==='notes')return notesPage();if(state.page==='deadlines')return deadlinesPage();return settingsPage();}
 function homePage(){return `<div class="home"><div class="home-tools"><button class="button" data-action="change-home-language">${icon('globe')} ${state.settings.language==='id'?'Indonesia':'English'} ${icon('chevron')}</button></div>
@@ -100,6 +125,7 @@ const tabs=[['general','Umum','sliders'],['recordings','Rekaman','mic'],['transc
 function settingsPage(){return `<section class="settings" data-settings-tab="${esc(state.tab)}"><div class="settings-scroll"><div class="settings-inner">${titleSettings()}<nav class="tabs">${tabs.map(([id,label,ico])=>`<button class="tab ${state.tab===id?'active':''}" data-action="tab" data-id="${id}">${icon(ico)}${label}</button>`).join('')}</nav><div class="settings-body">${renderTab()}</div></div></div></section>`;}
 function toggle(id,label,description,checked){return `<div class="setting-card"><div class="setting-row"><div><h3>${label}</h3><p>${description}</p></div><input type="checkbox" class="switch" data-setting="${id}" ${checked?'checked':''} aria-label="${label}"></div></div>`;}
 function generalTab(){return `<h2 class="section-title">Preferensi aplikasi</h2><p class="section-description">Sesuaikan preferensi Anda.</p>
+<div class="setting-card"><div class="setting-row"><div><h3>Tema tampilan</h3><p>Pilih tampilan terang, gelap, atau mengikuti tema Windows secara otomatis.</p></div><select class="control-select" data-setting="theme" style="max-width:190px" aria-label="Tema tampilan"><option value="light" ${(state.settings.theme||'light')==='light'?'selected':''}>Terang</option><option value="dark" ${state.settings.theme==='dark'?'selected':''}>Gelap</option><option value="system" ${state.settings.theme==='system'?'selected':''}>Ikuti sistem</option></select></div></div>
 ${toggle('notify','Notifikasi perekaman','Tampilkan pemberitahuan ketika perekaman dimulai atau selesai.',state.settings.notify)}
 <div class="setting-card"><h3 class="section-title">Bahasa aplikasi</h3><p class="section-description">Bahasa antarmuka Notely.</p><div class="field" style="max-width:350px"><select class="control-select" data-setting="language"><option value="id" ${state.settings.language==='id'?'selected':''}>Indonesia</option><option value="en" ${state.settings.language==='en'?'selected':''}>English (pratinjau belum diterjemahkan)</option></select></div></div>
 <div class="setting-card"><h3 class="section-title">Lokasi penyimpanan</h3><p class="section-description">Rekaman dan transkrip disimpan di Documents/Notely.</p><button class="button" data-action="desktop-only">${icon('folder')} Lihat pengaturan folder</button></div>
@@ -175,8 +201,9 @@ function copyText(s){if(navigator.clipboard?.writeText){navigator.clipboard.writ
 function fallbackCopy(s){const t=document.createElement('textarea');t.value=s;t.style.position='fixed';t.style.left='-9999px';document.body.appendChild(t);t.select();const ok=document.execCommand('copy');t.remove();toast(ok?'Teks disalin.':'Salin tidak didukung browser ini.');}
 function openAudioPicker(){document.getElementById('audio-file').click();}
 function modelInfo(id){const m=models.find(x=>x.id===id);if(!m)return;modal('Tentang '+m.name,`<strong>${esc(m.hint)}</strong><br><br>Unduh model ini saat persiapan awal atau dari Pengaturan → Transkripsi. CUDA dipilih secara otomatis bila GPU kompatibel.`,[['Kembali','close-modal','']]);}
-function handleClick(action,id){switch(action){
+function handleClick(action,id,evt){switch(action){
 case 'page':selectPage(id);break;
+case 'toggle-theme':{const next=resolveTheme(state.settings.theme||'light')==='dark'?'light':'dark';state.settings.theme=next;persistSettings();applyTheme(next,evt||window.__lastClickEvent);if(state.page==='settings'&&state.tab==='general')refreshPage();break;}
 case 'open-note':state.selected=id;selectPage('notes');break;
 case 'tab':state.tab=id;refreshPage();break;
 case 'choose-model':state.settings.model=id;persistSettings();refreshPage();toast('Pilihan model disimpan.');break;
@@ -201,8 +228,8 @@ case 'import-audio':openAudioPicker();break;
 case 'desktop-only':modal('Fitur untuk aplikasi Windows','Pengaturan folder, perangkat audio, dan GPU membutuhkan akses sistem yang tidak tersedia pada file HTML pratinjau ini. Fitur tersebut akan dihubungkan ke backend Python dalam tahap berikutnya.',[['Mengerti','close-modal','']]);break;
 case 'change-home-language':state.page='settings';state.tab='general';render();break;
 }}
-document.addEventListener('click',e=>{const b=e.target.closest('[data-action]');if(b){e.preventDefault();handleClick(b.dataset.action,b.dataset.id);return;}if(e.target.classList.contains('overlay'))closeModal();});
-document.addEventListener('change',e=>{const el=e.target;const id=el.dataset.setting;if(id){state.settings[id]=el.type==='checkbox'?el.checked:el.value;persistSettings();if(id==='language')toast('Pilihan bahasa tersimpan. Prototipe ini ditulis dalam bahasa Indonesia.');return;}const ch=el.dataset.change;switch(ch){case 'model-group':state.modelGroup=el.value;refreshPage();break;case 'summary-model':state.settings.summaryModel=el.value;persistSettings();refreshPage();break;case 'summary-language':state.settings.summaryLanguage=el.value;persistSettings();break;case 'template':state.settings.template=el.value;persistSettings();break;}});
+document.addEventListener('click',e=>{window.__lastClickEvent=e;const b=e.target.closest('[data-action]');if(b){e.preventDefault();handleClick(b.dataset.action,b.dataset.id,e);return;}if(e.target.classList.contains('overlay'))closeModal();});
+document.addEventListener('change',e=>{const el=e.target;const id=el.dataset.setting;if(id){state.settings[id]=el.type==='checkbox'?el.checked:el.value;persistSettings();if(id==='theme'){applyTheme(state.settings.theme);return;}if(id==='language')toast('Pilihan bahasa tersimpan. Prototipe ini ditulis dalam bahasa Indonesia.');return;}const ch=el.dataset.change;switch(ch){case 'model-group':state.modelGroup=el.value;refreshPage();break;case 'summary-model':state.settings.summaryModel=el.value;persistSettings();refreshPage();break;case 'summary-language':state.settings.summaryLanguage=el.value;persistSettings();break;case 'template':state.settings.template=el.value;persistSettings();break;}});
 document.addEventListener('input',e=>{const el=e.target;if(el.id==='sidebar-search'){state.search=el.value;document.getElementById('meeting-list').innerHTML=meetingList();}else if(el.id==='meeting-context'){getMeeting().context=el.value;if(getMeeting().type==='Simulasi')saveDemos();}else if(el.id==='api-key'){state.apiKey=el.value;}else if(el.id==='custom-model'){state.settings.customModel=el.value;persistSettings();}});
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();document.getElementById('sidebar-search')?.focus();}if(e.key==='Escape')closeModal();});
 document.getElementById('audio-file').addEventListener('change',e=>{const f=e.target.files[0];if(f){const u=URL.createObjectURL(f);modal('Audio lokal dipilih',`Berkas: <strong>${esc(f.name)}</strong><br><br>Pratinjau browser dapat memilih audio, tetapi belum melakukan transkripsi. Pemrosesan WAV/FLAC dengan Maleo AI akan terhubung melalui backend pada tahap berikutnya.`,[['Mengerti','close-modal','']]);setTimeout(()=>URL.revokeObjectURL(u),60000);}e.target.value='';});

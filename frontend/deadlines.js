@@ -257,11 +257,11 @@ function renderGcalCredsModal() {
   modalEl.innerHTML = `<div class="gcal-creds-modal-card" onclick="event.stopPropagation()">
     <!-- Header -->
     <div class="gcal-modal-header">
-      <div style="display:flex;align-items:center;gap:12px">
+      <div class="gcal-header-title-wrap">
         <div class="gcal-icon-badge">${icon('google')}</div>
         <div>
-          <h2 style="font-size:18px;font-weight:700;color:#183226;margin:0 0 2px">Konfigurasi Google Cloud (Developer)</h2>
-          <span style="font-size:12px;color:#677d71">Gunakan OAuth Client ID pribadi untuk sinkronisasi otomatis</span>
+          <h2 class="gcal-modal-title">Konfigurasi Google Cloud (Developer)</h2>
+          <span class="gcal-modal-sub">Gunakan OAuth Client ID pribadi untuk sinkronisasi otomatis</span>
         </div>
       </div>
       <button class="dismiss" data-action="close-gcal-creds-modal" title="Tutup">×</button>
@@ -271,13 +271,10 @@ function renderGcalCredsModal() {
     <div class="gcal-modal-body">
       <!-- Slim Callout Banner for Fast Web Mode -->
       <div class="gcal-slim-banner">
-        <div style="display:flex;align-items:center;gap:8px">
-          <span style="display:inline-flex;color:#18786c">${icon('spark')}</span>
-          <span style="font-size:12px;color:#2a503e">
-            Bukan developer? Anda cukup pakai <strong>Mode Cepat Web</strong> (1-klik tanpa konfigurasi).
-          </span>
-        </div>
-        <button type="button" class="button small ghost" data-action="choose-gcal-web-mode" style="color:#18786c;font-weight:600;font-size:11.5px;padding:3px 10px;height:28px">
+        <span class="gcal-banner-copy">
+          Bukan developer? Anda cukup pakai <strong>Mode Cepat Web</strong> (1-klik tanpa konfigurasi).
+        </span>
+        <button type="button" class="button small gcal-fast-btn" data-action="choose-gcal-web-mode">
           Pakai Mode Cepat
         </button>
       </div>
@@ -305,48 +302,77 @@ function renderGcalCredsModal() {
             </div>
           ` : ''}
         </div>
-        <input type="file" id="gcal-json-file-input" accept=".json" hidden style="display:none !important;" onchange="window.handleGcalJsonFileSelect(this)">
+        <input type="file" id="gcal-json-file-input" accept=".json" hidden onchange="window.handleGcalJsonFileSelect(this)">
       ` : `
         <!-- Tab 2: Manual Inputs -->
         <div class="gcal-manual-form">
-          <div class="field" style="margin:0">
-            <label class="field-label" for="gcal-input-client-id" style="font-size:12.5px;font-weight:600;color:#1e352a;margin-bottom:4px">OAuth Client ID (Desktop app) *</label>
-            <input type="text" id="gcal-input-client-id" class="textbox" style="font-size:12.5px;height:38px;border-radius:8px" placeholder="Contoh: 123456789-abcdef.apps.googleusercontent.com" value="${esc(clientId)}" autocomplete="off" spellcheck="false">
+          <div class="field">
+            <label class="field-label" for="gcal-input-client-id">OAuth Client ID (Desktop app) *</label>
+            <input type="text" id="gcal-input-client-id" class="textbox" placeholder="Contoh: 123456789-abcdef.apps.googleusercontent.com" value="${esc(clientId)}" autocomplete="off" spellcheck="false">
           </div>
-          <div class="field" style="margin:0">
-            <label class="field-label" for="gcal-input-client-secret" style="font-size:12.5px;font-weight:600;color:#1e352a;margin-bottom:4px">Client Secret *</label>
-            <input type="password" id="gcal-input-client-secret" class="textbox" style="font-size:12.5px;height:38px;border-radius:8px" placeholder="${hasSecret ? '••••••••••••••••••••••••••••••••' : 'Contoh: GOCSPX-xxxxxxxxxxxxxxxxxxxxxxxx'}" autocomplete="off" spellcheck="false">
-            <span class="field-help" style="font-size:11px;color:#74897d;margin-top:3px">Tersimpan aman secara lokal di komputer Anda.</span>
+          <div class="field">
+            <label class="field-label" for="gcal-input-client-secret">Client Secret *</label>
+            <input type="password" id="gcal-input-client-secret" class="textbox" placeholder="${hasSecret ? '••••••••••••••••••••••••••••••••' : 'Contoh: GOCSPX-xxxxxxxxxxxxxxxxxxxxxxxx'}" autocomplete="off" spellcheck="false">
+            <span class="field-help">Tersimpan aman secara lokal di komputer Anda.</span>
           </div>
         </div>
       `}
 
-      <!-- Panduan Singkat Card -->
+      <!-- Panduan Lengkap Langkah demi Langkah dengan Tautan Langsung -->
       <div class="gcal-guide-card">
         <div class="gcal-guide-head">
-          <strong style="font-size:12.5px;color:#1c392b">Panduan Singkat Google Cloud:</strong>
-          <button type="button" class="button small ghost gcal-console-btn" data-action="open-gcal-console-link" title="Buka Google Cloud Console">
-            ${icon('external')} Buka Console Credentials ↗
+          <strong class="gcal-guide-title">Panduan Lengkap Google Cloud (5 Langkah):</strong>
+          <button type="button" class="gcal-step-link" data-action="open-external-guide-link" data-url="https://console.cloud.google.com/apis/credentials" title="Kelola seluruh OAuth Credentials">
+            Kelola Credentials ↗
           </button>
         </div>
-        <ol class="gcal-guide-list">
-          <li>Buat <strong>Project Baru</strong> di Google Cloud Console.</li>
-          <li>Aktifkan <strong>Google Calendar API</strong> di menu <em>Enabled APIs &amp; Services &gt; Library</em>.</li>
-          <li>Pada menu <strong>Audience (Consent Screen)</strong>: Pilih <strong>External</strong>, lalu tambahkan email akun Google Anda pada <strong>Test users</strong> (Wajib, agar tidak Error 403).</li>
-          <li>Pada menu <strong>Clients / Credentials</strong>: Klik <strong>+ Create Credentials &gt; OAuth client ID</strong>, pilih tipe <strong>Desktop app</strong>, lalu klik Create.</li>
-          <li>Unduh JSON lalu seret ke tab <em>Unggah File JSON</em>, atau salin Client ID &amp; Secret ke tab <em>Masukkan Manual</em>.</li>
-        </ol>
+        <div class="gcal-guide-steps">
+          <div class="gcal-guide-step">
+            <span class="gcal-step-num">1</span>
+            <div class="gcal-step-body">
+              <div class="gcal-step-text"><strong>Buat Project Baru</strong> di Google Cloud Console (misal nama: <code>Notely Calendar</code>), lalu pastikan project tersebut sedang aktif terpilih.</div>
+              <button type="button" class="gcal-step-link" data-action="open-external-guide-link" data-url="https://console.cloud.google.com/projectcreate">Buat Project Baru ↗</button>
+            </div>
+          </div>
+          <div class="gcal-guide-step">
+            <span class="gcal-step-num">2</span>
+            <div class="gcal-step-body">
+              <div class="gcal-step-text"><strong>Aktifkan Google Calendar API</strong> — buka halaman API Library berikut lalu klik tombol biru <strong>Enable</strong>.</div>
+              <button type="button" class="gcal-step-link" data-action="open-external-guide-link" data-url="https://console.cloud.google.com/apis/library/calendar-json.googleapis.com">Aktifkan Calendar API ↗</button>
+            </div>
+          </div>
+          <div class="gcal-guide-step">
+            <span class="gcal-step-num">3</span>
+            <div class="gcal-step-body">
+              <div class="gcal-step-text"><strong>Atur OAuth Consent Screen &amp; Test Users</strong> — pilih tipe <strong>External</strong>, isi nama aplikasi <code>Notely</code>, lalu tambahkan alamat Gmail Anda pada bagian <strong>Test users</strong> <em>(wajib agar tidak muncul Error 403 Access Blocked)</em>.</div>
+              <button type="button" class="gcal-step-link" data-action="open-external-guide-link" data-url="https://console.cloud.google.com/auth/audience">Buka OAuth Audience ↗</button>
+            </div>
+          </div>
+          <div class="gcal-guide-step">
+            <span class="gcal-step-num">4</span>
+            <div class="gcal-step-body">
+              <div class="gcal-step-text"><strong>Buat OAuth Client ID (Desktop app)</strong> — pilih Application type <strong>Desktop app</strong>, beri nama <code>Notely Desktop</code>, lalu klik <strong>Create</strong>.</div>
+              <button type="button" class="gcal-step-link" data-action="open-external-guide-link" data-url="https://console.cloud.google.com/auth/clients/create">Buat OAuth Client ID ↗</button>
+            </div>
+          </div>
+          <div class="gcal-guide-step">
+            <span class="gcal-step-num">5</span>
+            <div class="gcal-step-body">
+              <div class="gcal-step-text"><strong>Unduh JSON &amp; Unggah ke Notely</strong> — klik <strong>Download JSON</strong> (<code>client_secret_*.json</code>) lalu tarik/pilih file tersebut pada tab <em>Unggah File JSON</em> di atas, atau salin <em>Client ID</em> &amp; <em>Client Secret</em> ke tab <em>Masukkan Manual</em>.</div>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
 
     <!-- Fixed Footer (Always visible!) -->
     <div class="gcal-modal-footer">
-      <div style="font-size:11.5px;color:#71877a">
+      <div class="gcal-footer-note">
         ${hasSecret ? '✓ Kredensial aktif tersimpan' : 'Wajib diisi untuk OAuth'}
       </div>
-      <div style="display:flex;gap:10px;align-items:center">
-        <button class="button ghost" data-action="close-gcal-creds-modal" style="height:36px;padding:0 14px">Batal</button>
-        <button class="button accent" data-action="save-gcal-creds-and-auth" style="height:36px;padding:0 18px;font-weight:600">
+      <div class="gcal-footer-actions">
+        <button class="button ghost" data-action="close-gcal-creds-modal">Batal</button>
+        <button class="button accent" data-action="save-gcal-creds-and-auth">
           ${icon('google')} Simpan &amp; Lanjutkan Login
         </button>
       </div>
@@ -2130,6 +2156,14 @@ handleClick = function(action, id) {
   if (action === 'open-gcal-console-link') {
     openExternalUrl('https://console.cloud.google.com/apis/credentials');
     toast('Membuka Google Cloud Console di peramban…');
+    return;
+  }
+  if (action === 'open-external-guide-link') {
+    const targetUrl = window.__lastClickEvent?.target?.closest?.('[data-url]')?.dataset?.url || '';
+    if (targetUrl.startsWith('https://')) {
+      openExternalUrl(targetUrl);
+      toast('Membuka tautan Google Cloud Console di peramban…');
+    }
     return;
   }
   if (action === 'save-gcal-creds-and-auth') {
