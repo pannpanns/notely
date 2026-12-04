@@ -89,17 +89,17 @@ html, body {
   padding-bottom: 0 !important;
 }
 
-/* Top App Strip */
+/* Top App Strip — Solid Crisp Surface (No Blur Repaint) */
 .app-strip {
-  height: 54px !important;
+  height: 56px !important;
   padding: 0 20px !important;
-  background: rgba(255, 255, 255, 0.94) !important;
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  background: var(--n-surface) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
   border-bottom: 1px solid var(--n-border) !important;
   font-size: 12px !important;
   color: var(--n-ink-muted) !important;
-  gap: 10px;
+  gap: 12px;
 }
 
 .strip-status-stack {
@@ -108,13 +108,20 @@ html, body {
   align-items: flex-end;
   justify-content: center;
   gap: 3px;
-  min-width: 0;
-  max-width: 55%;
+  min-width: auto;
+  max-width: none !important;
+  flex-shrink: 0;
 }
 .strip-status-stack .preview-note {
-  max-width: 100% !important;
-  padding: 2px 10px !important;
+  max-width: none !important;
+  padding: 3px 10px !important;
   font-size: 11px !important;
+  font-weight: 600 !important;
+  line-height: 1.25 !important;
+  white-space: nowrap !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+  flex-shrink: 0;
 }
 
 .gcal-strip-indicator {
@@ -124,10 +131,11 @@ html, body {
   font-size: 10.5px;
   font-weight: 600;
   color: var(--n-ink-muted);
-  padding-right: 4px;
+  padding: 0 8px;
   pointer-events: none;
   user-select: none;
-  line-height: 1.2;
+  line-height: 1.25;
+  white-space: nowrap;
 }
 .gcal-strip-dot {
   width: 6.5px;
@@ -140,14 +148,14 @@ html, body {
   box-shadow: 0 0 0 2px rgba(22, 163, 74, 0.2);
 }
 .gcal-strip-indicator.connected {
-  color: #1f6a44;
+  color: #15703d;
 }
 .gcal-strip-indicator.disconnected .gcal-strip-dot {
   background: #dc2626;
   box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.18);
 }
 .gcal-strip-indicator.disconnected {
-  color: #9e3a3a;
+  color: #b42318;
 }
 
 .app-strip .sidebar-toggle {
@@ -184,15 +192,17 @@ html, body {
 .app-strip .preview-note {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: 4px 11px;
+  gap: 6px;
+  padding: 3px 10px;
   border-radius: 999px;
   background: var(--n-surface-subtle);
   border: 1px solid var(--n-border);
   color: var(--n-ink-2);
-  font-size: 11.5px;
-  font-weight: 550;
-  max-width: 55%;
+  font-size: 11px;
+  font-weight: 600;
+  max-width: none;
+  white-space: nowrap;
+  overflow: visible;
 }
 .app-strip .preview-note .dot {
   width: 7px;
@@ -643,8 +653,8 @@ html, body {
 .bento-panel .recent-note:hover {
   background: var(--n-accent-tint) !important;
   border-color: var(--n-accent-border) !important;
-  padding-left: 18px !important;
-  transform: none !important;
+  padding-left: 14px !important;
+  transform: translate3d(3px, 0, 0) !important;
   box-shadow: none !important;
 }
 .bento-panel .recent-icon {
@@ -796,8 +806,9 @@ html, body {
 
 .tabbed-notes .pane-head,
 .tabbed-notes .summary-model-bar {
-  background: rgba(255, 255, 255, 0.78) !important;
-  backdrop-filter: blur(8px);
+  background: var(--n-surface) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
   border-bottom: 1px solid var(--n-border) !important;
   padding: 12px 28px !important;
 }
@@ -1079,16 +1090,16 @@ html, body {
 }
 
 /* ==========================================================================
-   7. FLOATING RECORDING DOCK — REFINED GLASS STUDIO CONSOLE
+   7. FLOATING RECORDING DOCK — CRISP ZERO-BLUR STUDIO CONSOLE
    ========================================================================== */
 .recording-dock {
   bottom: 16px !important;
   padding: 7px 14px 7px 8px !important;
-  background: rgba(255, 255, 255, 0.94) !important;
-  backdrop-filter: blur(16px) !important;
-  -webkit-backdrop-filter: blur(16px) !important;
-  border: 1px solid rgba(208, 224, 215, 0.92) !important;
-  box-shadow: 0 16px 40px rgba(16, 44, 34, 0.15), 0 2px 6px rgba(16, 44, 34, 0.05) !important;
+  background: var(--n-surface) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: 1px solid var(--n-border-strong) !important;
+  box-shadow: 0 14px 36px rgba(16, 44, 34, 0.14), 0 2px 6px rgba(16, 44, 34, 0.05) !important;
 }
 
 /* ==========================================================================
@@ -1438,56 +1449,98 @@ html, body {
 }
 
 /* ==========================================================================
-   10. TOP BAR THEME TOGGLE & VIEW TRANSITION RADIAL RIPPLE
+   10. SIDEBAR THEME BUTTON & FAST GPU-ONLY THEME CROSSFADE
    ========================================================================== */
-.strip-right-group {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
+.sidebar-bottom .theme-sidebtn svg {
+  transition: transform 0.2s var(--ease-spring);
 }
-.theme-toggle-btn {
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  border: 1px solid var(--n-border);
-  background: var(--n-surface-subtle);
-  color: var(--n-ink-2);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  transition: background 0.18s var(--ease-spring), border-color 0.18s ease, color 0.18s ease, transform 0.18s var(--ease-spring);
-}
-.theme-toggle-btn:hover {
-  background: var(--n-accent-soft);
-  border-color: var(--n-accent-border);
+.sidebar-bottom .theme-sidebtn:hover svg {
+  transform: rotate(-14deg) scale(1.08);
   color: var(--n-accent);
-  transform: translateY(-1px) rotate(-8deg);
-}
-.theme-toggle-btn:active {
-  transform: scale(0.93);
-}
-.theme-toggle-btn svg {
-  width: 16px;
-  height: 16px;
 }
 
 ::view-transition-old(root),
 ::view-transition-new(root) {
-  animation: none;
-  mix-blend-mode: normal;
+  animation-duration: 180ms;
+  animation-timing-function: ease-out;
 }
-::view-transition-new(root) {
-  animation: themeRippleReveal 0.46s cubic-bezier(0.22, 1, 0.36, 1) both;
+
+/* Semantic GCal classes (automatically adapt in Light & Dark Mode) */
+.gcal-clean-title {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--n-ink);
+  margin: 0 0 4px;
 }
-@keyframes themeRippleReveal {
-  from {
-    clip-path: circle(0px at var(--vt-x, 90%) var(--vt-y, 28px));
-  }
-  to {
-    clip-path: circle(150vmax at var(--vt-x, 90%) var(--vt-y, 28px));
-  }
+.gcal-clean-desc {
+  font-size: 12.5px;
+  color: var(--n-ink-2);
+  line-height: 1.6;
+  margin: 0;
+}
+.gcal-indicator-row {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--n-border);
+}
+.gcal-indicator-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--n-ink);
+  margin: 0 0 4px;
+}
+.gcal-indicator-desc {
+  font-size: 12px;
+  color: var(--n-ink-muted);
+  margin: 0;
+}
+.gcal-guide-lead {
+  font-size: 13px;
+  color: var(--n-ink-2);
+  line-height: 1.6;
+  margin: 0 0 16px;
+}
+.gcal-guide-callout {
+  background: var(--n-accent-tint);
+  border: 1px solid var(--n-accent-border);
+  border-radius: 12px;
+  padding: 16px 18px;
+  margin-bottom: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.gcal-guide-callout-title {
+  display: block;
+  font-size: 13px;
+  color: var(--n-ink);
+  margin-bottom: 3px;
+}
+.gcal-guide-callout-desc {
+  font-size: 12px;
+  color: var(--n-ink-2);
+  margin: 0;
+}
+.gcal-guide-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-top: 14px;
+  border-top: 1px solid var(--n-border);
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.gcal-waiting-hint {
+  font-size: 11.5px;
+  color: var(--n-ink-muted);
+  margin-top: 4px;
+}
+.gcal-modal-footer-sep {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--n-border);
 }
 
 /* ==========================================================================
@@ -1620,52 +1673,39 @@ html, body {
 }
 
 /* ==========================================================================
-   12. EXPRESSIVE INTERACTIVE MOTION (SPOTLIGHT, SPRING PRESS, DOCK SONAR)
+   12. 60 FPS GPU-ONLY INTERACTIVE MOTION (ZERO BLUR, ZERO DOUBLE-ANIMATION)
    ========================================================================== */
+/* Eliminate heavy backdrop-filter blurs on overlays for locked 60 FPS modals */
+.overlay,
+.import-backdrop,
+#audio-drop-overlay {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  background: rgba(11, 20, 16, 0.56) !important;
+}
+
+/* Prevent duplicate CSS entrance animations from colliding with navigation-motion.js */
+#main-page > *,
+.calm-home .eyebrow,
+.calm-home .home-greeting h1,
+.calm-home .home-greeting p,
 .home-choice,
-.bento-panel,
+.recent-notes,
 .folder-card,
 .library-recording,
+.local-model,
 .model-card,
-.deadline-card,
-.setting-card {
-  position: relative;
-  overflow: hidden;
+.ai-mode,
+.settings-body,
+.deadline-card {
+  animation: none !important;
 }
-.home-choice::before,
-.bento-panel::before,
-.folder-card::before,
-.library-recording::before,
-.model-card::before,
-.deadline-card::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  opacity: 0;
-  background: radial-gradient(
-    240px circle at var(--mx, 50%) var(--my, 50%),
-    rgba(24, 120, 108, 0.11),
-    transparent 68%
-  );
-  transition: opacity 0.25s ease;
+
+.recent-note:hover {
+  padding-left: 14px !important;
+  transform: translate3d(3px, 0, 0) !important;
 }
-.home-choice.featured::before {
-  background: radial-gradient(
-    280px circle at var(--mx, 50%) var(--my, 50%),
-    rgba(255, 255, 255, 0.2),
-    transparent 65%
-  );
-}
-.home-choice:hover::before,
-.bento-panel:hover::before,
-.folder-card:hover::before,
-.library-recording:hover::before,
-.model-card:hover::before,
-.deadline-card:hover::before {
-  opacity: 1;
-}
+
 .home-choice:active,
 .folder-card:active,
 .recent-note:active,
@@ -1673,8 +1713,8 @@ html, body {
   transform: scale(0.985) !important;
 }
 .home-choice:hover .choice-icon {
-  transform: translateY(-2px) rotate(-4deg) scale(1.06);
-  transition: transform 0.24s var(--ease-pop);
+  transform: translate3d(0, -2px, 0) scale(1.05);
+  transition: transform 0.18s var(--ease-spring);
 }
 .recording-dock.recording .dock-record-btn,
 .recording-dock.is-recording .dock-record-btn,
@@ -1783,30 +1823,65 @@ html, body {
   border-color: var(--n-border) !important;
 }
 :root[data-theme="dark"] .app-strip {
-  background: rgba(17, 27, 24, 0.92) !important;
+  background: var(--n-surface) !important;
   border-bottom-color: var(--n-border) !important;
   color: var(--n-ink-muted) !important;
 }
-:root[data-theme="dark"] .app-strip strong {
-  color: var(--n-ink) !important;
-}
-:root[data-theme="dark"] .app-strip .preview-note {
+:root[data-theme="dark"] .app-strip .sidebar-toggle {
   background: var(--n-surface-subtle) !important;
   border-color: var(--n-border) !important;
   color: var(--n-ink-2) !important;
 }
+:root[data-theme="dark"] .app-strip .sidebar-toggle:hover {
+  background: var(--n-accent-soft) !important;
+  border-color: var(--n-accent-border) !important;
+  color: var(--n-accent-deep) !important;
+}
+:root[data-theme="dark"] .app-strip strong {
+  color: var(--n-ink) !important;
+}
+:root[data-theme="dark"] .app-strip .strip-sep {
+  color: var(--n-border-strong) !important;
+}
+:root[data-theme="dark"] .app-strip .preview-note {
+  background: #172520 !important;
+  border-color: #2a3f38 !important;
+  color: #c7dcd3 !important;
+}
+:root[data-theme="dark"] .gcal-strip-indicator.connected {
+  color: #6ee7b7 !important;
+}
+:root[data-theme="dark"] .gcal-strip-indicator.connected .gcal-strip-dot {
+  background: #34d399 !important;
+  box-shadow: 0 0 0 2px rgba(52, 211, 153, 0.24) !important;
+}
+:root[data-theme="dark"] .gcal-strip-indicator.disconnected {
+  color: #fca5a5 !important;
+}
+:root[data-theme="dark"] .gcal-strip-indicator.disconnected .gcal-strip-dot {
+  background: #f87171 !important;
+  box-shadow: 0 0 0 2px rgba(248, 113, 113, 0.24) !important;
+}
 :root[data-theme="dark"] .page,
+:root[data-theme="dark"] .settings,
 :root[data-theme="dark"] .settings-scroll,
 :root[data-theme="dark"] .calm-home,
 :root[data-theme="dark"] .deadlines-page,
-:root[data-theme="dark"] .library-page {
+:root[data-theme="dark"] .recordings-page,
+:root[data-theme="dark"] .library-page,
+:root[data-theme="dark"] .tabbed-notes,
+:root[data-theme="dark"] .tabbed-notes .transcript-list,
+:root[data-theme="dark"] .tabbed-notes .summary-scroll {
   background: var(--n-surface-subtle) !important;
   color: var(--n-ink) !important;
 }
 :root[data-theme="dark"] .top-heading,
 :root[data-theme="dark"] .tabs,
 :root[data-theme="dark"] .notes-toolbar,
+:root[data-theme="dark"] .tabbed-notes .focus-toolbar,
 :root[data-theme="dark"] .pane-head,
+:root[data-theme="dark"] .tabbed-notes .summary-model-bar,
+:root[data-theme="dark"] .tabbed-notes .prompt-panel,
 :root[data-theme="dark"] .notes-page,
 :root[data-theme="dark"] .transcript-pane,
 :root[data-theme="dark"] .summary-pane,
@@ -1818,11 +1893,61 @@ html, body {
 }
 :root[data-theme="dark"] .top-heading h1,
 :root[data-theme="dark"] .calm-home h1,
+:root[data-theme="dark"] .recordings-heading h1,
+:root[data-theme="dark"] .note-header h1,
 :root[data-theme="dark"] .section-title,
+:root[data-theme="dark"] .setting-card .section-title,
 :root[data-theme="dark"] .setting-row h3,
+:root[data-theme="dark"] .setting-row h4,
+:root[data-theme="dark"] .catalog-header h3,
+:root[data-theme="dark"] .deadlines-title-area h1,
+:root[data-theme="dark"] .calendar-month-title h2,
+:root[data-theme="dark"] .deadline-empty-box h3,
+:root[data-theme="dark"] .task-title,
+:root[data-theme="dark"] .card-meta-row strong,
+:root[data-theme="dark"] .local-model h3,
+:root[data-theme="dark"] .model-info h3,
+:root[data-theme="dark"] .model-name,
+:root[data-theme="dark"] .storage-title-row strong,
+:root[data-theme="dark"] .ai-mode strong,
+:root[data-theme="dark"] .provider-card strong,
+:root[data-theme="dark"] .summary-empty h3,
 :root[data-theme="dark"] .summary-paper h2,
 :root[data-theme="dark"] .summary-paper h3,
-:root[data-theme="dark"] .modal h2 {
+:root[data-theme="dark"] .real-summary h1,
+:root[data-theme="dark"] .real-summary h2,
+:root[data-theme="dark"] .real-summary h3,
+:root[data-theme="dark"] .real-summary h4,
+:root[data-theme="dark"] .real-summary h5,
+:root[data-theme="dark"] .real-summary h6,
+:root[data-theme="dark"] .recording-title,
+:root[data-theme="dark"] .folder-open strong,
+:root[data-theme="dark"] .library-folders h2,
+:root[data-theme="dark"] .library-files h2,
+:root[data-theme="dark"] .modal h2,
+:root[data-theme="dark"] .modal > h2,
+:root[data-theme="dark"] .dialog-title-group h2,
+:root[data-theme="dark"] .gcal-modal-title,
+:root[data-theme="dark"] .gcal-card-title-group .section-title,
+:root[data-theme="dark"] .gcal-toggle-text h4,
+:root[data-theme="dark"] .gcal-email-line,
+:root[data-theme="dark"] .gcal-choice-header h4,
+:root[data-theme="dark"] .gcal-step-content h5,
+:root[data-theme="dark"] .gcal-menu-header strong,
+:root[data-theme="dark"] .gcal-drop-zone strong,
+:root[data-theme="dark"] .cal-modal-task-info strong,
+:root[data-theme="dark"] .ai-loading-copy strong,
+:root[data-theme="dark"] .ai-attach-text strong,
+:root[data-theme="dark"] .ai-attached-badge,
+:root[data-theme="dark"] .import-dialog h2,
+:root[data-theme="dark"] .update-header-text h2,
+:root[data-theme="dark"] .update-notes-list strong,
+:root[data-theme="dark"] .wizard-card h2,
+:root[data-theme="dark"] .confirm-dialog-lead,
+:root[data-theme="dark"] .confirm-banner h4,
+:root[data-theme="dark"] .field-label,
+:root[data-theme="dark"] .manual-deadline-form .field-label,
+:root[data-theme="dark"] .token-settings .token-choice {
   color: var(--n-ink) !important;
 }
 :root[data-theme="dark"] .home-date-pill,
@@ -1832,17 +1957,32 @@ html, body {
 :root[data-theme="dark"] .setting-card,
 :root[data-theme="dark"] .model-card,
 :root[data-theme="dark"] .provider-card,
+:root[data-theme="dark"] .ai-mode,
+:root[data-theme="dark"] .storage-card,
+:root[data-theme="dark"] .local-model,
 :root[data-theme="dark"] .folder-card,
 :root[data-theme="dark"] .library-recording,
+:root[data-theme="dark"] .library-breadcrumb,
 :root[data-theme="dark"] .deadline-card,
+:root[data-theme="dark"] .deadlines-toolbar,
+:root[data-theme="dark"] .deadlines-page.calendar-view-fixed .calendar-wrapper,
+:root[data-theme="dark"] .deadline-empty-box,
 :root[data-theme="dark"] .transcript-row,
 :root[data-theme="dark"] .summary-paper,
 :root[data-theme="dark"] .calendar-shell,
-:root[data-theme="dark"] .cal-cell,
 :root[data-theme="dark"] .modal,
+:root[data-theme="dark"] .ai-deadline-dialog,
+:root[data-theme="dark"] .gcal-modal-card,
 :root[data-theme="dark"] .gcal-creds-modal-card,
+:root[data-theme="dark"] .gcal-guide-modal-card,
+:root[data-theme="dark"] .gcal-dropdown-menu,
 :root[data-theme="dark"] .ai-modal-card,
+:root[data-theme="dark"] .import-dialog,
+:root[data-theme="dark"] #notely-update-dialog,
+:root[data-theme="dark"] .wizard-card,
 :root[data-theme="dark"] .recording-dock,
+:root[data-theme="dark"] .dock-size-popover,
+:root[data-theme="dark"] .recording-context-menu,
 :root[data-theme="dark"] .home-action,
 :root[data-theme="dark"] #download-center {
   background: var(--n-surface) !important;
@@ -1851,29 +1991,316 @@ html, body {
 }
 :root[data-theme="dark"] .recent-note,
 :root[data-theme="dark"] .upcoming-mini-item,
+:root[data-theme="dark"] .upcoming-date-badge,
+:root[data-theme="dark"] .bento-panel .recent-icon,
+:root[data-theme="dark"] .gcal-clean-panel,
+:root[data-theme="dark"] .gcal-web-mode-box,
+:root[data-theme="dark"] .gcal-connected-box,
+:root[data-theme="dark"] .gcal-connect-hero,
+:root[data-theme="dark"] .gcal-setting-toggle-card,
+:root[data-theme="dark"] .gcal-choice-card,
 :root[data-theme="dark"] .gcal-guide-card,
+:root[data-theme="dark"] .gcal-guide-step-card,
+:root[data-theme="dark"] .gcal-waiting-box,
 :root[data-theme="dark"] .gcal-drop-zone,
+:root[data-theme="dark"] .gcal-manual-form,
 :root[data-theme="dark"] .gcal-slim-banner,
 :root[data-theme="dark"] .gcal-tabs-container,
 :root[data-theme="dark"] .segmented,
+:root[data-theme="dark"] .deadlines-toolbar .segmented,
 :root[data-theme="dark"] .setting-note,
-:root[data-theme="dark"] .cal-cell.other-month {
+:root[data-theme="dark"] .model-spec-grid,
+:root[data-theme="dark"] .storage-path-box code,
+:root[data-theme="dark"] .category-pill,
+:root[data-theme="dark"] .filter-pill,
+:root[data-theme="dark"] .deadlines-page.calendar-view-fixed .cal-nav-btn,
+:root[data-theme="dark"] .deadlines-page.calendar-view-fixed .calendar-cell,
+:root[data-theme="dark"] .cal-cell,
+:root[data-theme="dark"] .cal-modal-task-item,
+:root[data-theme="dark"] .ai-stepper,
+:root[data-theme="dark"] .ai-attach-trigger-bar,
+:root[data-theme="dark"] .ai-gallery-box,
+:root[data-theme="dark"] .ai-thumb-add-tile,
+:root[data-theme="dark"] .ai-result-tab,
+:root[data-theme="dark"] .ai-input-summary-pill,
+:root[data-theme="dark"] .extracted-item-card,
+:root[data-theme="dark"] .manual-form-gcal-sync,
+:root[data-theme="dark"] .local-requirement,
+:root[data-theme="dark"] .api-guide,
+:root[data-theme="dark"] .folder-card-actions,
+:root[data-theme="dark"] .folder-empty,
+:root[data-theme="dark"] .library-empty,
+:root[data-theme="dark"] .empty-icon,
+:root[data-theme="dark"] .real-summary pre,
+:root[data-theme="dark"] .import-dropzone,
+:root[data-theme="dark"] .import-upload-icon,
+:root[data-theme="dark"] .import-file,
+:root[data-theme="dark"] .import-close,
+:root[data-theme="dark"] .update-notes-card,
+:root[data-theme="dark"] .update-progress-area,
+:root[data-theme="dark"] .update-btn-later,
+:root[data-theme="dark"] .download-heading,
+:root[data-theme="dark"] .wizard-status,
+:root[data-theme="dark"] .wizard-benefits,
+:root[data-theme="dark"] .wizard-download-item,
+:root[data-theme="dark"] .confirm-callout.neutral {
   background: var(--n-surface-subtle) !important;
   border-color: var(--n-border) !important;
   color: var(--n-ink-2) !important;
 }
+:root[data-theme="dark"] #setup-wizard {
+  background: var(--n-canvas) !important;
+}
+:root[data-theme="dark"] .deadlines-page.calendar-view-fixed .calendar-cell.outside-month,
+:root[data-theme="dark"] .cal-cell.other-month {
+  background: #0e1614 !important;
+  border-color: #1c2c27 !important;
+  opacity: 0.55;
+}
+:root[data-theme="dark"] .deadlines-page.calendar-view-fixed .calendar-cell.is-today {
+  background: rgba(34, 168, 152, 0.12) !important;
+  border-color: var(--n-accent) !important;
+  box-shadow: 0 0 0 1px rgba(34, 168, 152, 0.35) !important;
+}
+:root[data-theme="dark"] .deadlines-page.calendar-view-fixed .day-number {
+  color: var(--n-ink) !important;
+}
+:root[data-theme="dark"] .deadlines-page.calendar-view-fixed .today-badge {
+  background: var(--n-accent) !important;
+  color: #071916 !important;
+}
+:root[data-theme="dark"] .deadlines-page.calendar-view-fixed .calendar-day-header {
+  color: var(--n-ink-2) !important;
+}
+:root[data-theme="dark"] .deadlines-page.calendar-view-fixed .calendar-day-header.weekend {
+  color: var(--n-ink-muted) !important;
+}
+:root[data-theme="dark"] .deadlines-page.calendar-view-fixed .task-pill.pill-normal {
+  background: rgba(34, 168, 152, 0.18) !important;
+  color: #6ee7b7 !important;
+  border-left-color: #22a898 !important;
+}
+:root[data-theme="dark"] .deadlines-page.calendar-view-fixed .task-pill.pill-urgent {
+  background: rgba(217, 119, 6, 0.2) !important;
+  color: #fcd34d !important;
+  border-left-color: #f59e0b !important;
+}
+:root[data-theme="dark"] .deadlines-page.calendar-view-fixed .task-pill.pill-overdue {
+  background: rgba(240, 82, 94, 0.2) !important;
+  color: #fca5a5 !important;
+  border-left-color: #f0525e !important;
+}
+:root[data-theme="dark"] .deadlines-page.calendar-view-fixed .task-pill.pill-done {
+  background: rgba(110, 133, 123, 0.16) !important;
+  color: var(--n-ink-muted) !important;
+  border-left-color: var(--n-border-strong) !important;
+}
+:root[data-theme="dark"] .deadlines-page.calendar-view-fixed .task-pill-more {
+  color: var(--n-ink-2) !important;
+}
+:root[data-theme="dark"] .ai-mode.active,
+:root[data-theme="dark"] .local-model.chosen,
+:root[data-theme="dark"] .model-card.active,
+:root[data-theme="dark"] .provider-card.active,
+:root[data-theme="dark"] .gcal-choice-card.featured,
+:root[data-theme="dark"] .tabbed-notes .transcript-row.transcript-draft {
+  background: rgba(34, 168, 152, 0.11) !important;
+  border-color: var(--n-accent) !important;
+}
+:root[data-theme="dark"] .storage-icon-wrap,
+:root[data-theme="dark"] .model-glyph,
+:root[data-theme="dark"] .model-symbol,
+:root[data-theme="dark"] .gcal-icon-badge,
+:root[data-theme="dark"] .gcal-avatar-circle,
+:root[data-theme="dark"] .gcal-logo-circle,
+:root[data-theme="dark"] .gcal-choice-icon,
+:root[data-theme="dark"] .deadline-empty-icon,
+:root[data-theme="dark"] .spark-icon-circle,
+:root[data-theme="dark"] .ai-attach-icon,
+:root[data-theme="dark"] .ai-orbit-core,
+:root[data-theme="dark"] .library-recording-icon,
+:root[data-theme="dark"] .home-secondary-stack .choice-icon,
+:root[data-theme="dark"] .working-orbit,
+:root[data-theme="dark"] .import-heading-icon,
+:root[data-theme="dark"] .update-header-icon {
+  background: var(--n-accent-soft) !important;
+  border-color: var(--n-accent-border) !important;
+  color: var(--n-accent-deep) !important;
+}
+:root[data-theme="dark"] .gcal-status-pill-badge.web-active,
+:root[data-theme="dark"] .gcal-status-pill-badge.connected,
+:root[data-theme="dark"] .gcal-badge-synced,
+:root[data-theme="dark"] .gcal-creds-ready,
+:root[data-theme="dark"] .gcal-loaded-pill,
+:root[data-theme="dark"] .storage-status,
+:root[data-theme="dark"] .tag,
+:root[data-theme="dark"] .tag.tag-installed,
+:root[data-theme="dark"] .course-badge,
+:root[data-theme="dark"] .draft-live-pill,
+:root[data-theme="dark"] .tabbed-notes .notes-preview-banner,
+:root[data-theme="dark"] .update-tag.new,
+:root[data-theme="dark"] .gcal-choice-badge.recommended,
+:root[data-theme="dark"] .gcal-tip-box,
+:root[data-theme="dark"] .gcal-success-box,
+:root[data-theme="dark"] .confirm-banner.success {
+  background: rgba(34, 168, 152, 0.16) !important;
+  border-color: rgba(34, 168, 152, 0.34) !important;
+  color: #6ee7b7 !important;
+}
+:root[data-theme="dark"] .gcal-status-pill-badge.disconnected,
+:root[data-theme="dark"] .gcal-privacy-banner.disconnected,
+:root[data-theme="dark"] .prio-high,
+:root[data-theme="dark"] .status-badge.tag-today,
+:root[data-theme="dark"] .status-badge.tag-overdue,
+:root[data-theme="dark"] .confirm-callout.danger,
+:root[data-theme="dark"] .storage-status.error {
+  background: var(--n-danger-soft) !important;
+  border-color: var(--n-danger-border) !important;
+  color: #fca5a5 !important;
+}
+:root[data-theme="dark"] .gcal-privacy-banner.connected {
+  background: rgba(34, 168, 152, 0.15) !important;
+  border-color: rgba(34, 168, 152, 0.34) !important;
+  color: #6ee7b7 !important;
+}
+:root[data-theme="dark"] .cat-flagship,
+:root[data-theme="dark"] .prio-med,
+:root[data-theme="dark"] .status-badge.tag-soon {
+  background: rgba(217, 119, 6, 0.18) !important;
+  border-color: rgba(245, 158, 11, 0.34) !important;
+  color: #fcd34d !important;
+}
+:root[data-theme="dark"] .cat-balanced,
+:root[data-theme="dark"] .tag.tag-downloading,
+:root[data-theme="dark"] .google-btn {
+  background: rgba(56, 189, 248, 0.15) !important;
+  border-color: rgba(56, 189, 248, 0.32) !important;
+  color: #7dd3fc !important;
+}
+:root[data-theme="dark"] .cat-light,
+:root[data-theme="dark"] .prio-low,
+:root[data-theme="dark"] .status-badge.tag-normal {
+  background: rgba(34, 168, 152, 0.16) !important;
+  border-color: rgba(34, 168, 152, 0.32) !important;
+  color: #6ee7b7 !important;
+}
+:root[data-theme="dark"] .tag.neutral,
+:root[data-theme="dark"] .category-count,
+:root[data-theme="dark"] .gcal-choice-badge,
+:root[data-theme="dark"] .gcal-creds-missing,
+:root[data-theme="dark"] .status-badge.tag-done,
+:root[data-theme="dark"] .update-tag.current,
+:root[data-theme="dark"] .other-models > summary span {
+  background: #1d2f29 !important;
+  color: var(--n-ink-2) !important;
+  border-color: var(--n-border-strong) !important;
+}
+:root[data-theme="dark"] .category-pill.active,
+:root[data-theme="dark"] .filter-pill.active {
+  background: var(--n-accent) !important;
+  border-color: var(--n-accent) !important;
+  color: #ffffff !important;
+}
+:root[data-theme="dark"] .category-pill.active .category-count {
+  background: rgba(255, 255, 255, 0.24) !important;
+  color: #ffffff !important;
+}
+:root[data-theme="dark"] .spec-label {
+  color: var(--n-ink-muted) !important;
+}
+:root[data-theme="dark"] .spec-val {
+  color: var(--n-ink) !important;
+}
+:root[data-theme="dark"] .spec-val.spec-ram {
+  color: #6ee7b7 !important;
+}
+:root[data-theme="dark"] .spec-val.spec-vram {
+  color: #7dd3fc !important;
+}
 :root[data-theme="dark"] .recent-note:hover,
 :root[data-theme="dark"] .upcoming-mini-item:hover,
 :root[data-theme="dark"] .home-choice:not(.featured):hover,
+:root[data-theme="dark"] .category-pill:hover:not(.active),
+:root[data-theme="dark"] .filter-pill:hover:not(.active),
+:root[data-theme="dark"] .deadlines-page.calendar-view-fixed .calendar-cell:hover,
+:root[data-theme="dark"] .deadlines-page.calendar-view-fixed .cal-nav-btn:hover,
+:root[data-theme="dark"] .tabbed-notes .transcript-row:hover,
+:root[data-theme="dark"] .recording-context-menu button:hover,
 :root[data-theme="dark"] .cal-cell:hover {
   background: var(--n-surface-hover) !important;
   border-color: var(--n-accent-border) !important;
+  color: var(--n-ink) !important;
+}
+:root[data-theme="dark"] .segmented button,
+:root[data-theme="dark"] .deadlines-toolbar .segmented button,
+:root[data-theme="dark"] .gcal-tab-btn {
+  color: var(--n-ink-2) !important;
 }
 :root[data-theme="dark"] .segmented button.active,
+:root[data-theme="dark"] .deadlines-toolbar .segmented button.active,
 :root[data-theme="dark"] .gcal-tab-btn.active {
   background: var(--n-surface) !important;
   color: var(--n-ink) !important;
   border-color: var(--n-border-strong) !important;
+}
+:root[data-theme="dark"] .deadline-filter-pills,
+:root[data-theme="dark"] .gcal-clean-actions,
+:root[data-theme="dark"] .gcal-profile-row,
+:root[data-theme="dark"] .gcal-menu-header,
+:root[data-theme="dark"] .gcal-menu-actions,
+:root[data-theme="dark"] .gcal-modal-footer,
+:root[data-theme="dark"] .modal .modal-actions,
+:root[data-theme="dark"] .modal-footer-row,
+:root[data-theme="dark"] .update-footer,
+:root[data-theme="dark"] .transfer,
+:root[data-theme="dark"] .extracted-item-desc,
+:root[data-theme="dark"] .real-summary hr,
+:root[data-theme="dark"] .hr {
+  border-color: var(--n-border) !important;
+  background-color: transparent;
+}
+:root[data-theme="dark"] .hr {
+  background: var(--n-border) !important;
+}
+:root[data-theme="dark"] .deadlines-title-area .eyebrow,
+:root[data-theme="dark"] .tabbed-notes .prompt-label,
+:root[data-theme="dark"] .gcal-active-tag {
+  color: var(--n-accent-deep) !important;
+}
+:root[data-theme="dark"] .urgent-text {
+  color: #fca5a5 !important;
+}
+:root[data-theme="dark"] .folder-glyph svg {
+  fill: rgba(34, 168, 152, 0.18) !important;
+}
+:root[data-theme="dark"] .dock-spectrum i {
+  background: #365249;
+}
+:root[data-theme="dark"] .dock-more:hover {
+  background: var(--n-danger-soft) !important;
+}
+:root[data-theme="dark"] .draft-live-text {
+  color: var(--n-ink) !important;
+}
+:root[data-theme="dark"] .summary-error {
+  background: var(--n-warn-soft) !important;
+  border-color: rgba(245, 158, 11, 0.32) !important;
+  color: #fde68a !important;
+}
+:root[data-theme="dark"] .ai-shimmer-track,
+:root[data-theme="dark"] .wizard-progress-track,
+:root[data-theme="dark"] .transfer progress,
+:root[data-theme="dark"] .transfer progress::-webkit-progress-bar {
+  background: #1d302a !important;
+}
+:root[data-theme="dark"] .library-recording-actions .button.danger {
+  background: var(--n-danger-soft) !important;
+  border-color: var(--n-danger-border) !important;
+  color: #fca5a5 !important;
+}
+:root[data-theme="dark"] .library-recording-actions .button.danger:hover {
+  background: var(--n-danger) !important;
+  color: #ffffff !important;
 }
 :root[data-theme="dark"] .button {
   background: var(--n-surface-subtle) !important;
@@ -1911,10 +2338,18 @@ html, body {
 :root[data-theme="dark"] textarea,
 :root[data-theme="dark"] .textbox,
 :root[data-theme="dark"] .control-select,
+:root[data-theme="dark"] .ai-prompt-area,
+:root[data-theme="dark"] .deadlines-search-wrap input,
+:root[data-theme="dark"] .import-options select,
+:root[data-theme="dark"] .wizard-card select,
 :root[data-theme="dark"] .search {
   background: var(--n-surface-subtle) !important;
   color: var(--n-ink) !important;
   border-color: var(--n-border-strong) !important;
+}
+:root[data-theme="dark"] select option {
+  background: #15211d;
+  color: #e8f3ee;
 }
 :root[data-theme="dark"] .switch {
   background: #2c413a !important;
@@ -1925,9 +2360,32 @@ html, body {
 :root[data-theme="dark"] .transcript-row p,
 :root[data-theme="dark"] .summary-paper,
 :root[data-theme="dark"] .modal p,
+:root[data-theme="dark"] .modal .modal-body,
 :root[data-theme="dark"] .setting-row p,
 :root[data-theme="dark"] .model-description,
-:root[data-theme="dark"] .section-description {
+:root[data-theme="dark"] .model-info p,
+:root[data-theme="dark"] .local-model > p,
+:root[data-theme="dark"] .section-description,
+:root[data-theme="dark"] .setting-card .section-description,
+:root[data-theme="dark"] .catalog-header p,
+:root[data-theme="dark"] .deadlines-title-area p,
+:root[data-theme="dark"] .deadline-empty-box p,
+:root[data-theme="dark"] .task-desc,
+:root[data-theme="dark"] .card-meta-row,
+:root[data-theme="dark"] .gcal-card-title-group .section-description,
+:root[data-theme="dark"] .gcal-toggle-text p,
+:root[data-theme="dark"] .gcal-choice-desc,
+:root[data-theme="dark"] .gcal-step-content p,
+:root[data-theme="dark"] .gcal-menu-row,
+:root[data-theme="dark"] .dialog-title-group p,
+:root[data-theme="dark"] .ai-attach-text span,
+:root[data-theme="dark"] .ai-loading-copy p,
+:root[data-theme="dark"] .extracted-item-desc,
+:root[data-theme="dark"] .recordings-heading p,
+:root[data-theme="dark"] .token-settings .token-description,
+:root[data-theme="dark"] .token-settings .token-target,
+:root[data-theme="dark"] .provider-card small,
+:root[data-theme="dark"] .confirm-banner p {
   color: var(--n-ink-2) !important;
 }
 :root[data-theme="dark"] .toast {

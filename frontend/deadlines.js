@@ -164,17 +164,17 @@ function renderGcalUserGuideModal() {
 
   modalEl.innerHTML = `<div class="gcal-guide-modal-card" onclick="event.stopPropagation()">
     <div class="space-between" style="align-items:flex-start;margin-bottom:14px">
-      <div style="display:flex;align-items:center;gap:12px">
-        <div class="gcal-icon-badge" style="background:#edf7f2;color:#18786c">${icon('google')}</div>
+      <div class="gcal-header-title-wrap">
+        <div class="gcal-icon-badge">${icon('google')}</div>
         <div>
-          <h2 style="font-size:18px;font-weight:700;color:#183226;margin:0 0 2px;line-height:1.25">Panduan Mudah Otorisasi Google Calendar</h2>
-          <span style="font-size:12.5px;color:#677d71">Cara menghubungkan Notely ke Google Calendar tanpa pusing</span>
+          <h2 class="gcal-modal-title">Panduan Mudah Otorisasi Google Calendar</h2>
+          <span class="gcal-modal-sub">Cara menghubungkan Notely ke Google Calendar tanpa pusing</span>
         </div>
       </div>
       <button class="dismiss" data-action="close-gcal-guide-modal" title="Tutup">×</button>
     </div>
 
-    <p style="font-size:13px;color:#576f62;line-height:1.6;margin:0 0 16px">
+    <p class="gcal-guide-lead">
       Google memiliki standar keamanan tinggi untuk melindungi akun Anda. Saat menghubungkan Notely pertama kali, ikuti 4 langkah sederhana berikut:
     </p>
 
@@ -215,18 +215,18 @@ function renderGcalUserGuideModal() {
       </div>
     </div>
 
-    <div style="background:#f4faf6;border:1px solid #d5e9dc;border-radius:12px;padding:16px 18px;margin-bottom:20px;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap">
+    <div class="gcal-guide-callout">
       <div>
-        <strong style="display:block;font-size:13px;color:#184c31;margin-bottom:3px">Tidak ingin repot dengan izin Google?</strong>
-        <p style="font-size:12px;color:#5a7867;margin:0">Gunakan Mode Cepat Web. Jadwal tugas akan otomatis membuka formulir Google Calendar yang sudah terisi lengkap tanpa setup akun apapun!</p>
+        <strong class="gcal-guide-callout-title">Tidak ingin repot dengan izin Google?</strong>
+        <p class="gcal-guide-callout-desc">Gunakan Mode Cepat Web. Jadwal tugas akan otomatis membuka formulir Google Calendar yang sudah terisi lengkap tanpa setup akun apapun!</p>
       </div>
       <button class="button accent small" data-action="choose-gcal-web-mode">
         ${icon('globe')} Pakai Mode Cepat Saja
       </button>
     </div>
 
-    <div style="display:flex;justify-content:space-between;align-items:center;padding-top:14px;border-top:1px solid #e8efe9;flex-wrap:wrap;gap:10px">
-      <button class="button ghost" data-action="open-gcal-creds-modal" style="font-size:11.5px;color:#677d71">
+    <div class="gcal-guide-footer">
+      <button class="button ghost" data-action="open-gcal-creds-modal" style="font-size:11.5px">
         ${icon('sliders')} Kredensial Khusus Developer (Opsional)
       </button>
       <div style="display:flex;gap:8px">
@@ -473,7 +473,7 @@ function renderGcalModal() {
         <div class="gcal-logo-circle" style="margin-bottom:0;width:44px;height:44px">${icon('google')}</div>
         <div>
           <h2 class="gcal-modal-title" style="margin:0 0 2px;line-height:1.25">Integrasi Google Calendar</h2>
-          <span style="font-size:12.5px;color:#677d70">Pilih solusi sinkronisasi tenggat tugas yang paling cocok untuk Anda:</span>
+          <span class="gcal-modal-sub">Pilih solusi sinkronisasi tenggat tugas yang paling cocok untuk Anda:</span>
         </div>
       </div>
       <button class="dismiss" data-action="close-gcal-modal" title="Tutup">×</button>
@@ -496,7 +496,7 @@ function renderGcalModal() {
         <div class="gcal-spinner"></div>
         <strong>Menunggu Otorisasi di Peramban…</strong>
         <p>Laman login Google telah dibuka di browser Anda. Pilih akun Anda lalu klik <strong>"Izinkan" / "Allow"</strong>.</p>
-        <div style="font-size:11.5px;color:#788e81;margin-top:4px">Jika muncul "Google belum memverifikasi aplikasi", klik <em>Lanjutan</em> lalu <em>Buka Notely</em>.</div>
+        <div class="gcal-waiting-hint">Jika muncul "Google belum memverifikasi aplikasi", klik <em>Lanjutan</em> lalu <em>Buka Notely</em>.</div>
       </div>
 
       <div class="gcal-modal-footer" style="justify-content:flex-end">
@@ -546,7 +546,7 @@ function renderGcalModal() {
         </div>
       </div>
 
-      <div class="gcal-modal-footer" style="margin-top:14px;padding-top:12px;border-top:1px solid #e7eee9">
+      <div class="gcal-modal-footer gcal-modal-footer-sep">
         <label class="gcal-dismiss-check">
           <input type="checkbox" id="gcal-dont-show-again">
           <span>Jangan ingatkan lagi saat membuka halaman</span>
@@ -1370,10 +1370,10 @@ function renderGcalSettingsCard() {
       <!-- State Default: Mode Cepat Web (Bersih, Rapi & Ringkas) -->
       <div class="gcal-clean-panel">
         <div class="gcal-clean-row">
-          <div class="gcal-avatar-circle" style="background:#edf7f2;color:#18786c">${icon('globe')}</div>
+          <div class="gcal-avatar-circle gcal-web-avatar">${icon('globe')}</div>
           <div style="flex:1">
-            <h4 style="font-size:14.5px;font-weight:700;color:#183226;margin:0 0 4px">Mode Cepat Web (1-Klik Tanpa Setup)</h4>
-            <p style="font-size:12.5px;color:#5a7465;line-height:1.6;margin:0">
+            <h4 class="gcal-clean-title">Mode Cepat Web (1-Klik Tanpa Setup)</h4>
+            <p class="gcal-clean-desc">
               Setiap tugas yang Anda simpan atau sinkronkan akan langsung membuka tab peramban ke halaman resmi Google Calendar dengan judul, tanggal, dan jam yang sudah terisi otomatis. Anda tinggal menekan tombol <strong>Simpan</strong> satu kali di peramban.
             </p>
           </div>
@@ -1383,7 +1383,7 @@ function renderGcalSettingsCard() {
           <button class="button small accent" data-action="open-gcal-web-test">
             ${icon('google')} Buka Google Calendar di Browser
           </button>
-          <button class="button small ghost" data-action="open-gcal-creds-modal" style="color:#4a6454">
+          <button class="button small ghost" data-action="open-gcal-creds-modal">
             ${icon('sliders')} Gunakan Kredensial Khusus Developer
           </button>
         </div>
@@ -1391,10 +1391,10 @@ function renderGcalSettingsCard() {
     `}
 
     <!-- Display Settings Sub-Row -->
-    <div class="setting-row" style="margin-top:20px;padding-top:16px;border-top:1px solid #e7ede9">
+    <div class="setting-row gcal-indicator-row">
       <div>
-        <h4 style="font-size:13.5px;font-weight:600;color:#22362b;margin:0 0 4px">Tampilkan Indikator Status di Header</h4>
-        <p style="font-size:12px;color:#718579;margin:0">Tampilkan pill status Google Calendar di bagian atas halaman Tenggat Tugas.</p>
+        <h4 class="gcal-indicator-title">Tampilkan Indikator Status di Header</h4>
+        <p class="gcal-indicator-desc">Tampilkan pill status Google Calendar di bagian atas halaman Tenggat Tugas.</p>
       </div>
       <input type="checkbox" class="switch" ${showIndicator ? 'checked' : ''} data-action="toggle-header-indicator" aria-label="Toggle indicator">
     </div>

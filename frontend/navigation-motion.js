@@ -1,5 +1,5 @@
-/* Expressive, physics-driven desktop motion: blur-morph page entry, FLIP active indicator glide,
-   and interactive cursor-tracking card spotlight. Never interrupts polling or text input. */
+/* Lightweight 60 FPS GPU-only desktop motion: FLIP active indicator glide and
+   crisp translate3d/opacity page transitions. Zero blur or pointermove repaints. */
 let lastNavigationView='';
 const prevActiveRects={nav:null,tab:null,seg:null};
 
@@ -21,8 +21,8 @@ function flipGlide(el,prevRect,axis){
  const dy=axis==='y'?prevRect.top-next.top:0;
  if(Math.abs(dx)<2&&Math.abs(dy)<2)return;
  el.animate(
-  [{transform:`translate3d(${dx}px,${dy}px,0) scale(0.97)`},{transform:'translate3d(0,0,0) scale(1)'}],
-  {duration:340,easing:'cubic-bezier(.22,1,.36,1)'}
+  [{transform:`translate3d(${dx}px,${dy}px,0)`},{transform:'translate3d(0,0,0)'}],
+  {duration:210,easing:'cubic-bezier(.22,1,.36,1)'}
  );
 }
 
@@ -41,32 +41,12 @@ function animateNavigation(){
  const surface=state.page==='settings'?page?.querySelector('.settings-body'):page?.firstElementChild;
  surface?.animate?.(
   [
-   {opacity:0,transform:'translateY(14px) scale(.988)',filter:'blur(4px)'},
-   {opacity:1,transform:'translateY(0) scale(1)',filter:'blur(0px)'}
+   {opacity:0,transform:'translate3d(0,8px,0)'},
+   {opacity:1,transform:'translate3d(0,0,0)'}
   ],
-  {duration:360,easing:'cubic-bezier(.22,1,.36,1)'}
+  {duration:190,easing:'cubic-bezier(.22,1,.36,1)'}
  );
- const cards=surface?.querySelectorAll('.home-choice,.bento-panel,.folder-card,.library-recording,.setting-card,.recent-note,.upcoming-mini-item,.local-model,.model-card,.deadline-card,.cal-cell');
- [...(cards||[])].slice(0,12).forEach((card,i)=>card.animate?.(
-  [
-   {opacity:0,transform:'translateY(14px) scale(.982)'},
-   {opacity:1,transform:'translateY(0) scale(1)'}
-  ],
-  {duration:330,delay:i*28,easing:'cubic-bezier(.22,1,.36,1)',fill:'backwards'}
- ));
 }
-
-/* Subtle cursor-tracking radial teal spotlight on interactive cards */
-document.addEventListener('pointermove',e=>{
- const card=e.target?.closest?.('.home-choice,.bento-panel,.folder-card,.library-recording,.model-card,.deadline-card,.setting-card');
- if(!card||typeof card.getBoundingClientRect!=='function')return;
- const r=card.getBoundingClientRect();
- if(!r.width||!r.height)return;
- const x=((e.clientX-r.left)/r.width)*100;
- const y=((e.clientY-r.top)/r.height)*100;
- card.style.setProperty('--mx',x.toFixed(1)+'%');
- card.style.setProperty('--my',y.toFixed(1)+'%');
-},{passive:true});
 
 const beforeMotionRender=render;
 render=function(){snapshotActiveRects();beforeMotionRender();animateNavigation();};
