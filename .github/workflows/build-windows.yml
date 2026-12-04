@@ -28,9 +28,13 @@ jobs:
         with:
           python-version: '3.11'
           architecture: x64
+          cache: 'pip'
+          cache-dependency-path: backend/engine/requirements.txt
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: test-tools/package-lock.json
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: x86_64-pc-windows-msvc
@@ -90,8 +94,9 @@ jobs:
           ./.build-venv/Scripts/python.exe scripts/stage_engine.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: Install Tauri CLI
-        run: cargo install tauri-cli --version '^2' --locked
+      - name: Install prebuilt Tauri CLI (fast)
+        shell: pwsh
+        run: npm install -g @tauri-apps/cli@2 --no-audit --no-fund
 
       - name: Configure signed GitHub updater
         env:
@@ -103,7 +108,7 @@ jobs:
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        run: cargo tauri build --bundles nsis
+        run: tauri build --bundles nsis
 
       - name: Verify installed layout and real uninstall
         shell: pwsh

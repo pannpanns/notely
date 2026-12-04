@@ -1,3 +1,8 @@
+Pembaruan Notely v1.3.20:
+• Perapian Animasi Kotak Drag & Drop Google Cloud: Menghapus `scale(1.015)` dan shadow luar pada area dropzone agar bingkai saat drag tidak melebar melewati kotak modal; animasi kini tampil bersih di dalam bingkai dengan highlight inner border & ikon melayang halus.
+• Perapian Kesejajaran Dropdown Suara Komputer & Mikrofon Anda: Menyetel `align-items: start` pada `.split-field` dan `align-content: start` pada `.field` sehingga kotak pilihan *Suara komputer* dan *Mikrofon Anda* di Pengaturan → Rekaman sejajar sempurna di garis yang sama.
+• Akselerasi Build GitHub Actions (3–4x Lebih Cepat): Mengganti kompilasi Tauri CLI dari sumber (~8 menit) ke paket prebuilt `@tauri-apps/cli@2` (~5 detik), menambahkan cache pip/npm, serta mempercepat link Rust release agar setiap build rilis jauh lebih singkat.
+
 Pembaruan Notely v1.3.19:
 • Perbaikan Drag & Drop File JSON Google Cloud + Animasi Interaktif: Menonaktifkan blokir drag-drop native Tauri (`dragDropEnabled: false`) dan mencegah overlay impor audio membajak drag file saat dialog Google Cloud atau AI Tenggat terbuka, sehingga menarik file `client_secret_*.json` dari File Explorer langsung berfungsi dengan animasi glow teal, ikon melayang (*floating bounce*), dan pop centang saat file berhasil dimuat.
 • Teks Dialog Update Lebih Jelas (Putih Tajam di Mode Gelap): Menghapus warna teks gelap inline pada dialog pembaruan (`updates.js`) dan menjadikan seluruh teks catatan pembaruan, status progres, serta keterangan update berwarna putih tajam (`#FFFFFF`) di Mode Gelap agar sangat mudah dibaca.
