@@ -255,10 +255,54 @@ class Service:
         if self.state!='idle':raise ValueError('Hentikan dan selesaikan rekaman terlebih dahulu.')
         return self.job('model',lambda progress:self._prep_model(choice,gpu,progress))
     def _prep_model(self,choice,gpu,progress):
-        progress('Memuat model dari penyimpanan lokal…')
-        model,backend,warning=self.transcriber.get(choice,gpu,progress)
+        def tagged(value):
+            if isinstance(value,dict):
+                progress({**value,'choice':choice})
+            else:
+                progress({'message':str(value),'choice':choice})
+        tagged('Memuat model dari penyimpanan lokal…')
+        model,backend,warning=self.transcriber.get(choice,gpu,tagged)
         self.backend=backend
-        return {'backend':backend,'warning':warning}
+        return {'backend':backend,'warning':warning,'choice':choice}
+    def transcription_catalog(self):
+        from engine.model_runtime import MODEL_IDS
+        from engine.model_download import metadata, is_installed
+        from concurrent.futures import ThreadPoolExecutor
+        def describe(item):
+            name,model=item
+            installed=is_installed(model)
+            try:info=metadata(model)
+            except Exception:info={'sizeBytes':None}
+            return {'name':name,'installed':installed,**info}
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            return {'models':list(pool.map(describe,MODEL_IDS.items()))}
+    def download_transcription_model(self,choice):
+        from engine.model_runtime import MODEL_IDS
+        from engine.model_download import download as download_whisper
+        if choice not in MODEL_IDS:raise ValueError('Pilih model transkripsi dari katalog.')
+        with self.lock:
+            if any(j['kind']=='model' and j['status']=='running' for j in self.jobs.values()):
+                raise ValueError('Tunggu proses model transkripsi yang sedang berjalan selesai.')
+            def work(update):
+                def progress(value):
+                    if isinstance(value,dict):
+                        update({**value,'choice':choice})
+                    else:
+                        update({'message':str(value),'choice':choice})
+                folder=download_whisper(MODEL_IDS[choice],progress)
+                return {'choice':choice,'folder':folder,'downloaded':True}
+            return self.job('model',work)
+    def delete_transcription_model(self,choice):
+        from engine.model_runtime import MODEL_IDS
+        from engine.model_download import delete_cached_model
+        if choice not in MODEL_IDS:raise ValueError('Pilih model transkripsi dari katalog.')
+        with self.lock:
+            if self.state!='idle' or any(j['status']=='running' for j in self.jobs.values()):
+                raise ValueError('Selesaikan proses aktif sebelum menghapus model.')
+            if self.transcriber.identity and self.transcriber.identity[0]==choice:
+                self.transcriber.release()
+                self.backend='Belum diuji'
+            return delete_cached_model(MODEL_IDS[choice])
     def summarize(self,args):
         with self.lock:return self._summarize_locked(args)
     def _summarize_locked(self,args):
@@ -458,15 +502,7 @@ class Handler(BaseHTTPRequestHandler):
             elif path=='/preferences':
                 out={**preferences.public_settings(),'storageReady':svc.storage_ready,'storageError':svc.storage_error}
             elif path=='/transcription/catalog':
-                from engine.model_runtime import MODEL_IDS
-                from engine.model_download import metadata
-                from concurrent.futures import ThreadPoolExecutor
-                def describe(item):
-                    name,model=item
-                    try:return {'name':name,**metadata(model)}
-                    except Exception:return {'name':name,'sizeBytes':None}
-                with ThreadPoolExecutor(max_workers=6) as pool:
-                    out={'models':list(pool.map(describe,MODEL_IDS.items()))}
+                out=svc.transcription_catalog()
             elif path=='/ollama/catalog':
                 try:managed_ollama.ensure();out=catalog()
                 except RuntimeError as exc:out={'connected':False,'message':str(exc),'models':[dict(m,installed=False,sizeBytes=m['estimatedBytes'],sizeSource='estimate') for m in __import__('local_models').CATALOG]}
@@ -504,7 +540,7 @@ class Handler(BaseHTTPRequestHandler):
             max_json = 60*1024*1024 if path=='/deadlines/extract' else 2*1024*1024
             if n>max_json:return self._json({'error':'Permintaan JSON terlalu besar.'},413)
             args=json.loads(self.rfile.read(n) or b'{}')
-            if path in ('/start','/model/prepare','/cuda/prepare','/reprocess','/ollama/pull','/ollama/catalog','/ollama/delete','/ollama/status','/ollama/gpu-test','/provider/test'):
+            if path in ('/start','/model/prepare','/cuda/prepare','/reprocess','/transcription/download','/transcription/delete','/ollama/pull','/ollama/catalog','/ollama/delete','/ollama/status','/ollama/gpu-test','/provider/test'):
                 svc.require_storage()
             if path=='/start':out=svc.start(args)
             elif path=='/stop':out=svc.stop()
@@ -541,15 +577,11 @@ class Handler(BaseHTTPRequestHandler):
                 out=test_connection(args.get('provider',''),str(args.get('model','')),str(args.get('apiKey','')),str(args.get('endpoint','')))
             elif path=='/provider/models':out={'models':models_for(args.get('provider','ollama'),args.get('apiKey',''),args.get('endpoint',''))}
             elif path=='/transcription/catalog':
-                from engine.model_runtime import MODEL_IDS
-                from engine.model_download import metadata
-                from concurrent.futures import ThreadPoolExecutor
-                def describe(item):
-                    name,model=item
-                    try:return {'name':name,**metadata(model)}
-                    except Exception:return {'name':name,'sizeBytes':None}
-                with ThreadPoolExecutor(max_workers=6) as pool:
-                    out={'models':list(pool.map(describe,MODEL_IDS.items()))}
+                out=svc.transcription_catalog()
+            elif path=='/transcription/download':
+                out=svc.download_transcription_model(str(args.get('model','')))
+            elif path=='/transcription/delete':
+                out=svc.delete_transcription_model(str(args.get('model','')))
             elif path=='/ollama/gpu-test':
                 if svc.state!='idle':raise ValueError('Selesaikan rekaman sebelum menjalankan tes GPU Ollama.')
                 out=managed_ollama.test_gpu(str(args.get('model','')))

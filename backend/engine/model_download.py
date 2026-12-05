@@ -29,11 +29,53 @@ def metadata(model):
     return _metadata[model]
 
 
+def _cache_dir():
+    return os.environ.get('NOTELY_HF_CACHE')
+
+
+def is_installed(model):
+    if model not in REPOSITORIES:
+        return False
+    repo, patterns, subdir = REPOSITORIES[model]
+    patterns = patterns or PATTERNS
+    try:
+        from huggingface_hub import snapshot_download
+        folder = Path(snapshot_download(repo, cache_dir=_cache_dir(), allow_patterns=patterns, local_files_only=True)) / subdir
+        has_vocab = (folder / 'tokenizer.json').exists() or any(folder.glob('vocabulary.*'))
+        return (folder / 'model.bin').exists() and (folder / 'config.json').exists() and has_vocab
+    except Exception:
+        return False
+
+
+def delete_cached_model(model):
+    if model not in REPOSITORIES:
+        raise ValueError('Model transkripsi tidak dikenal.')
+    import shutil
+    repo, _, _ = REPOSITORIES[model]
+    cache_root = _cache_dir()
+    if cache_root:
+        hub_dir = Path(cache_root)
+    else:
+        try:
+            from huggingface_hub.constants import HF_HUB_CACHE
+            hub_dir = Path(HF_HUB_CACHE)
+        except Exception:
+            hub_dir = Path.home() / '.cache' / 'huggingface' / 'hub'
+    repo_folder = hub_dir / ('models--' + repo.replace('/', '--'))
+    if not repo_folder.exists():
+        return {'deleted': model, 'freedBytes': 0}
+    if repo_folder.is_symlink() or repo_folder.resolve().parent != hub_dir.resolve():
+        raise ValueError('Lokasi cache model tidak valid.')
+    freed = sum(f.stat().st_size for f in repo_folder.rglob('*') if f.is_file() and not f.is_symlink())
+    shutil.rmtree(repo_folder)
+    return {'deleted': model, 'freedBytes': freed}
+
+
 def download(model, progress=None):
     from huggingface_hub import snapshot_download
     from tqdm.auto import tqdm
     repo, patterns, subdir = REPOSITORIES[model]
-    cache=os.environ.get('NOTELY_HF_CACHE')
+    cache = _cache_dir()
     patterns = patterns or PATTERNS
     try:
         folder=Path(snapshot_download(repo, cache_dir=cache, allow_patterns=patterns, local_files_only=True))/subdir

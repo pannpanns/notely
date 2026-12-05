@@ -1,6 +1,6 @@
 
 'use strict';
-window.APP_VERSION = '1.3.24';
+window.APP_VERSION = '1.3.25';
 /* Notely browser UI prototype. No microphone, system-audio capture, external API,
    model download, or backend operations occur in this file. */
 const paths={
@@ -48,12 +48,12 @@ const icon=(name)=>`<svg aria-hidden="true" viewBox="0 0 24 24">${paths[name]||p
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const SEED=[];
 const models=[
- {id:'maleo-turbo',name:'Maleo Indonesian Turbo',group:'id',size:'≈ 818 MB',speed:'Seimbang',quality:'Fokus bahasa Indonesia',hint:'Untuk kuliah dan rekaman bahasa Indonesia.'},
- {id:'maleo-small',name:'Maleo Indonesian Small',group:'id',size:'≈ 248 MB',speed:'Lebih cepat',quality:'Fokus bahasa Indonesia',hint:'Lebih hemat memori. Cocok untuk laptop dengan kemampuan sedang.'},
- {id:'whisper-small',name:'Whisper Small',group:'multi',size:'≈ 486 MB',speed:'Cepat',quality:'Multibahasa',hint:'Pilihan ringan untuk percakapan dengan beberapa bahasa.'},
- {id:'whisper-medium',name:'Whisper Medium',group:'multi',size:'≈ 1,53 GB',speed:'Seimbang',quality:'Multibahasa',hint:'Lebih banyak kemampuan dibanding model kecil, tetapi lebih berat.'},
- {id:'whisper-turbo',name:'Whisper Large-v3 Turbo',group:'multi',size:'≈ 1,62 GB',speed:'Relatif cepat',quality:'Multibahasa',hint:'Model multibahasa dengan optimasi kecepatan inferensi.'},
- {id:'whisper-large',name:'Whisper Large-v3',group:'multi',size:'≈ 3,09 GB',speed:'Lebih lambat',quality:'Multibahasa',hint:'Untuk kualitas transkrip akhir saat perangkat cukup kuat.'}
+ {id:'maleo-turbo',name:'Maleo Indonesian Turbo',group:'id',category:'id',catLabel:'Khusus Indonesia',size:'≈ 818 MB',speed:'Seimbang',quality:'Indonesia',hwRec:'GPU 2 GB+',installed:false,hint:'Paling akurat untuk kuliah, rapat, dan percakapan berbahasa Indonesia.',setupNote:'Rekomendasi utama untuk Bahasa Indonesia (butuh GPU NVIDIA).'},
+ {id:'maleo-small',name:'Maleo Indonesian Small',group:'id',category:'id',catLabel:'Khusus Indonesia',size:'≈ 248 MB',speed:'Sangat cepat',quality:'Indonesia',hwRec:'CPU / 4 GB',installed:false,hint:'Ringan dan cepat untuk Bahasa Indonesia. Cocok untuk laptop tanpa GPU khusus.',setupNote:'Ringan & hemat memori — lancar di laptop biasa tanpa GPU.'},
+ {id:'whisper-small',name:'Whisper Small',group:'multi',category:'multi-light',catLabel:'Ringan & Cepat',size:'≈ 486 MB',speed:'Cepat',quality:'Multibahasa',hwRec:'CPU / 4 GB',installed:false,hint:'Pilihan ringan untuk percakapan campuran Indonesia, Inggris, dan bahasa lain.',setupNote:'Cocok untuk audio campuran Indonesia & Inggris di laptop harian.'},
+ {id:'whisper-medium',name:'Whisper Medium',group:'multi',category:'multi-light',catLabel:'Seimbang',size:'≈ 1,53 GB',speed:'Seimbang',quality:'Multibahasa',hwRec:'GPU 4 GB+',installed:false,hint:'Akurasi lebih baik untuk istilah asing dan rapat multibahasa.',setupNote:'Seimbang antara kecepatan dan ketepatan untuk berbagai bahasa.'},
+ {id:'whisper-turbo',name:'Whisper Large-v3 Turbo',group:'multi',category:'multi-pro',catLabel:'Akurasi Tinggi',size:'≈ 1,62 GB',speed:'Relatif cepat',quality:'Multibahasa',hwRec:'GPU 4–6 GB',installed:false,hint:'Model multibahasa modern dengan akurasi tinggi dan proses cepat di GPU.',setupNote:'Terbaik untuk rapat campur bahasa / internasional dengan GPU.'},
+ {id:'whisper-large',name:'Whisper Large-v3',group:'multi',category:'multi-pro',catLabel:'Akurasi Tinggi',size:'≈ 3,09 GB',speed:'Lebih lambat',quality:'Multibahasa',hwRec:'GPU 6–8 GB',installed:false,hint:'Kualitas transkripsi paling maksimal untuk perangkat dengan GPU bertenaga.',setupNote:'Kualitas tertinggi multibahasa, butuh ruang & VRAM lebih besar.'}
 ];
 const providers={
  ollama:{name:'AI Lokal',desc:'Privat · Ollama',options:[['qwen2.5:14b','Qwen 2.5 · 14B · ≈9.0 GB'],['deepseek-r1:14b','DeepSeek-R1 · 14B · ≈9.0 GB'],['gemma4:latest','Google Gemma 4 · E4B · ≈6.6 GB'],['qwen2.5:7b','Qwen 2.5 · 7B · ≈4.7 GB'],['deepseek-r1:8b','DeepSeek-R1 · 8B · ≈5.2 GB'],['gemma2:9b','Google Gemma 2 · 9B · ≈5.4 GB'],['llama3.1:8b','Meta Llama 3.1 · 8B · ≈4.9 GB'],['gemma4:e2b','Google Gemma 4 (E2B) · ≈4.6 GB'],['gemma3:4b','Google Gemma 3 · 4B · ≈3.4 GB'],['llama3.2:3b','Meta Llama 3.2 · 3B · ≈2.0 GB'],['qwen3.5:4b','Qwen 3.5 · 4B · ≈3.4 GB'],['qwen3.5:2b','Qwen 3.5 (2B) · ≈2.7 GB'],['qwen2.5:3b','Qwen 2.5 · 3B · ≈1.9 GB'],['qwen2.5:1.5b','Qwen 2.5 · 1.5B · ≈1 GB']]},

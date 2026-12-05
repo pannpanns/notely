@@ -33,6 +33,28 @@ async function loadLocalCatalog(){
  finally{localCatalog.loading=false;if(state.page==='settings'&&state.tab==='summary')refreshPage();}
 }
 function beginDownload(id,model){transfers.set(id,{kind:'ollama',status:'running',message:'Menyiapkan unduhan',progress:{model}});downloadsOpen=true;renderDownloads();if(state.page==='settings'&&state.tab==='summary')refreshPage();}
+function beginTranscriptionDownload(id,modelId){
+ const m=models.find(x=>x.id===modelId);
+ const choice=typeof choiceIds!=='undefined'?choiceIds[modelId]:'';
+ transfers.set(id,{kind:'model',status:'running',message:'Menyiapkan unduhan model transkripsi…',progress:{model:m?.name||modelId,modelId,choice}});
+ downloadsOpen=true;renderDownloads();
+ if(state.page==='settings'&&state.tab==='transcription')refreshPage();
+}
+function isTranscriptionDownloading(m){
+ const choice=typeof choiceIds!=='undefined'?choiceIds[m.id]:'';
+ return [...transfers.values()].some(j=>j.status==='running'&&j.kind==='model'&&(j.progress?.modelId===m.id||j.progress?.choice===choice||j.progress?.model===m.name));
+}
+function friendlyTransferTitle(j){
+ const p=j.progress||{};
+ if(j.kind==='model'){
+  if(p.modelId){const m=models.find(x=>x.id===p.modelId);if(m)return m.name;}
+  if(p.choice&&typeof choiceIds!=='undefined'){
+   const found=models.find(x=>choiceIds[x.id]===p.choice);
+   if(found)return found.name;
+  }
+ }
+ return p.model||({model:'Model transkripsi',cuda:'Komponen NVIDIA',ollama:'AI lokal'}[j.kind]);
+}
 function updateDownloadCenter(jobs){
  for(const [id,j] of Object.entries(jobs)){
   if(!['ollama','model','cuda'].includes(j.kind)||dismissedTransfers.has(id))continue;
@@ -43,7 +65,11 @@ function updateDownloadCenter(jobs){
   if(j.status!=='running'&&transfers.has(id)&&!transferExpiry.has(id)){
    transferExpiry.set(id,setTimeout(()=>{transfers.delete(id);dismissedTransfers.add(id);transferExpiry.delete(id);renderDownloads();},j.status==='error'?12000:5000));
   }
-  if(j.status==='running'||transfers.has(id))transfers.set(id,j);
+  if(j.status==='running'||transfers.has(id)){
+   const prev=transfers.get(id);
+   const mergedProgress={...(prev?.progress?.modelId?{modelId:prev.progress.modelId}:{}),...(prev?.progress?.choice?{choice:prev.progress.choice}:{}),...(j.progress||{})};
+   transfers.set(id,{...j,progress:Object.keys(mergedProgress).length?mergedProgress:j.progress});
+  }
  }
  renderDownloads();
 }
@@ -54,7 +80,7 @@ function renderDownloads(){
  const active=entries.filter(([,j])=>j.status==='running').length;
  el.innerHTML=`<button class="download-heading" data-action="toggle-downloads" aria-expanded="${downloadsOpen}">${icon('download')}<strong>${active?`${active} proses berjalan`:'Aktivitas selesai'}</strong>${icon('chevron')}</button>${downloadsOpen?`<div class="download-items">${entries.map(([id,j])=>{
  const p=j.progress||{};const fresh=Date.now()/1000-(p.sampledAt||0)<5;const speed=fresh?p.bytesPerSecond:0;
- return `<div class="transfer"><div class="space-between"><strong>${esc(p.model||({model:'Model transkripsi',cuda:'Komponen NVIDIA',ollama:'AI lokal'}[j.kind]))}</strong>${j.status!=='running'?`<button class="dismiss" data-action="dismiss-transfer" data-id="${id}" aria-label="Tutup aktivitas">×</button>`:''}</div><span class="transfer-status ${j.status==='error'?'error-text':''}">${esc(j.status==='done'?'Siap digunakan':j.message)}</span>${j.status==='running'?`<progress ${Number.isFinite(p.percent)?`value="${p.percent}"`:''} max="100" aria-label="Progres unduhan"></progress><div class="transfer-metrics"><span>${p.totalBytes?`${bytes(p.downloadedBytes||0)} / ${bytes(p.totalBytes)}`:'Menyiapkan komponen…'}</span><strong>${Number.isFinite(p.percent)?Math.floor(p.percent)+'%':''}</strong></div>${p.totalBytes?`<div class="transfer-metrics"><span>${speed?bytes(speed)+'/s':'Menunggu data kecepatan'}</span><span>${speed&&p.etaSeconds?`≈ ${Math.ceil(p.etaSeconds/60)} menit`:''}</span></div>`:''}`:''}${j.status==='error'&&j.kind==='ollama'?`<button class="button small" data-action="retry-transfer" data-id="${esc(p.model||'')}">Coba lagi</button>`:''}</div>`;
+ return `<div class="transfer"><div class="space-between"><strong>${esc(friendlyTransferTitle(j))}</strong>${j.status!=='running'?`<button class="dismiss" data-action="dismiss-transfer" data-id="${id}" aria-label="Tutup aktivitas">×</button>`:''}</div><span class="transfer-status ${j.status==='error'?'error-text':''}">${esc(j.status==='done'?'Siap digunakan':j.message)}</span>${j.status==='running'?`<progress ${Number.isFinite(p.percent)?`value="${p.percent}"`:''} max="100" aria-label="Progres unduhan"></progress><div class="transfer-metrics"><span>${p.totalBytes?`${bytes(p.downloadedBytes||0)} / ${bytes(p.totalBytes)}`:'Menyiapkan komponen…'}</span><strong>${Number.isFinite(p.percent)?Math.floor(p.percent)+'%':''}</strong></div>${p.totalBytes?`<div class="transfer-metrics"><span>${speed?bytes(speed)+'/s':'Menunggu data kecepatan'}</span><span>${speed&&p.etaSeconds?`≈ ${Math.ceil(p.etaSeconds/60)} menit`:''}</span></div>`:''}`:''}${j.status==='error'&&j.kind==='ollama'?`<button class="button small" data-action="retry-transfer" data-id="${esc(p.model||'')}">Coba lagi</button>`:''}</div>`;
  }).join('')}</div>`:''}`;
 }
 const baseHomePage=homePage;
@@ -230,6 +256,8 @@ handleClick=function(action,id){
  }
  if(action==='note-tab'){return selectNoteTab(id);}
  if(action==='filter-category'){state.localModelCategory=id;refreshPage();return;}
+ if(action==='filter-transcription-category'){state.transcriptionCategory=id;refreshPage();return;}
+ if(action==='refresh-transcription')return loadTranscriptionSizes(true);
  if(action==='refresh-local')return loadLocalCatalog();
  if(action==='toggle-downloads'){downloadsOpen=!downloadsOpen;return renderDownloads();}
  if(action==='dismiss-transfer'){transfers.delete(id);dismissedTransfers.add(id);clearTimeout(transferExpiry.get(id));transferExpiry.delete(id);return renderDownloads();}
@@ -250,19 +278,107 @@ document.addEventListener('input',e=>{if(e.target.id==='custom-endpoint'){state.
 render();
 
 let transcriptionCatalogLoaded=false;
-async function loadTranscriptionSizes(){
- if(!engine.ready||transcriptionCatalogLoaded)return;
- transcriptionCatalogLoaded=true;
+let transcriptionCatalogLoading=false;
+async function loadTranscriptionSizes(force=false){
+ if(!engine.ready||transcriptionCatalogLoading)return;
+ if(transcriptionCatalogLoaded&&!force)return;
+ transcriptionCatalogLoading=true;
+ if(force&&state.page==='settings'&&state.tab==='transcription')refreshPage();
  try{const data=await api('/transcription/catalog',{});
-  for(const m of models){const info=data.models.find(x=>x.name===choiceIds[m.id]);if(info?.sizeBytes)m.size=bytes(info.sizeBytes);}
+  transcriptionCatalogLoaded=true;
+  for(const m of models){
+   const info=data.models.find(x=>x.name===choiceIds[m.id]);
+   if(!info)continue;
+   if(info.sizeBytes)m.size=bytes(info.sizeBytes);
+   if(typeof info.installed==='boolean')m.installed=info.installed;
+  }
   const select=document.getElementById('wizard-model');
   if(select)for(const option of select.options){const m=models.find(m=>m.id===option.value);if(m)option.textContent=m.name+' · '+m.size;}
+ }catch{if(!force)transcriptionCatalogLoaded=false;}
+ finally{
+  transcriptionCatalogLoading=false;
   if(state.page==='settings'&&state.tab==='transcription')refreshPage();
- }catch{transcriptionCatalogLoaded=false;}
+ }
+}
+function transcriptionModelCard(m){
+ const chosen=state.settings.model===m.id;
+ const downloading=isTranscriptionDownloading(m);
+ const busy=Boolean(engine.currentJob||engine.transcriptionDownloadJob);
+ const catClass=m.category==='multi-pro'?'cat-flagship':m.category==='multi-light'?'cat-balanced':'cat-light';
+ const catLabel=m.catLabel||(m.group==='id'?'Khusus Indonesia':'Multibahasa');
+ return `<article class="local-model ${chosen?'chosen':''}">
+  <div class="model-top-bar">
+   <div class="model-badges">
+    <span class="model-glyph">${icon(m.group==='id'?'audio':'globe')}</span>
+    <span class="category-tag ${catClass}">${esc(catLabel)}</span>
+   </div>
+   <span class="tag ${m.installed?'tag-installed':downloading?'tag-downloading':'neutral'}">${m.installed?icon('check')+' Terpasang':downloading?'Mengunduh…':'Belum diunduh'}</span>
+  </div>
+  <div class="model-info">
+   <h3>${esc(m.name)}</h3>
+   <p>${esc(m.hint)}</p>
+  </div>
+  <div class="model-spec-grid">
+   <div class="spec-box"><span class="spec-label">UKURAN</span><strong class="spec-val">${esc(m.size)}</strong></div>
+   <div class="spec-box"><span class="spec-label">KECEPATAN</span><strong class="spec-val">${esc(m.speed)}</strong></div>
+   <div class="spec-box"><span class="spec-label">BAHASA</span><strong class="spec-val spec-ram">${esc(m.quality)}</strong></div>
+   <div class="spec-box"><span class="spec-label">PERANGKAT</span><strong class="spec-val spec-vram">${esc(m.hwRec||'CPU / GPU')}</strong></div>
+  </div>
+  <div class="local-model-actions">
+   <button class="button ${chosen?'selected':'accent'}" data-action="choose-model" data-id="${esc(m.id)}" ${busy&&downloading?'disabled':''}>${chosen?icon('check')+' Dipilih':'Pilih model'}</button>
+   ${m.installed?`<button class="button" data-action="delete-transcription" data-id="${esc(m.id)}" ${busy?'disabled':''}>${icon('trash')} Hapus</button>`:`<button class="button" data-action="download-transcription" data-id="${esc(m.id)}" ${busy?'disabled':''}>${icon('download')} ${downloading?'Mengunduh…':'Unduh'}</button>`}
+  </div>
+ </article>`;
 }
 // Offline estimates are shown immediately; live metadata replaces them when available.
-const beforeTranscriptionTab=transcriptionTab;
-transcriptionTab=function(){loadTranscriptionSizes();return beforeTranscriptionTab();};
+transcriptionTab=function(){
+ loadTranscriptionSizes();
+ const currentCat=state.transcriptionCategory||'all';
+ const countAll=models.length;
+ const countId=models.filter(m=>m.category==='id').length;
+ const countMultiLight=models.filter(m=>m.category==='multi-light').length;
+ const countMultiPro=models.filter(m=>m.category==='multi-pro').length;
+ const countInstalled=models.filter(m=>m.installed).length;
+ const categories=[
+  {id:'all',label:'Semua Model',count:countAll},
+  {id:'id',label:'Khusus Indonesia',count:countId},
+  {id:'multi-light',label:'Ringan & Seimbang',count:countMultiLight},
+  {id:'multi-pro',label:'Akurasi Tinggi',count:countMultiPro},
+  {id:'installed',label:'Terpasang',count:countInstalled}
+ ];
+ const filtered=models.filter(m=>{
+  if(currentCat==='all')return true;
+  if(currentCat==='installed')return !!m.installed;
+  return m.category===currentCat;
+ });
+ const storagePath=state.modelStorage||'Folder data Notely';
+ const isMoving=state.storageMessage&&state.storageMessage.includes('Memindahkan');
+ const hasError=state.storageMessage&&state.storageMessage.toLowerCase().includes('gagal');
+ const statusBadge=isMoving?state.storageMessage:(hasError?'Kendala penyimpanan':'Folder Siap');
+ return `<div class="section-intro"><span class="eyebrow">TRANSKRIPSI &amp; SUARA</span><h2>Model Transkripsi</h2><p>Pilih model AI yang mengubah suara menjadi teks secara lokal di komputer Anda. Anda bisa mengunduh dan berpindah model kapan saja tanpa keluar ke setup awal.</p></div>
+  <div class="storage-card">
+   <div class="storage-info">
+    <div class="storage-icon-wrap">${icon('folder')}</div>
+    <div class="storage-meta">
+     <div class="storage-title-row">
+      <strong>Penyimpanan Model AI</strong>
+      <span id="storage-progress" class="storage-status ${hasError?'error':''}">${esc(statusBadge)}</span>
+     </div>
+     <div class="storage-path-box" title="${esc(storagePath)}">
+      <code>${esc(storagePath)}</code>
+     </div>
+    </div>
+   </div>
+   <button class="button storage-btn" data-action="choose-storage">${icon('folder')} Pilih folder</button>
+  </div>
+  <div class="catalog-header"><div><h3>Model Transkripsi Lokal</h3><p>${transcriptionCatalogLoading?'Memeriksa status pemasangan model…':'Dijalankan langsung di komputer Anda tanpa internet. Pilih model baru atau unduh langsung di sini.'}</p></div><button class="button small" data-action="refresh-transcription" ${transcriptionCatalogLoading?'disabled':''}>${icon('refresh')} Periksa</button></div>
+  <div class="model-category-bar" role="tablist" aria-label="Filter kategori model transkripsi">
+   ${categories.map(c=>`<button class="category-pill ${currentCat===c.id?'active':''}" data-action="filter-transcription-category" data-id="${c.id}" role="tab" aria-selected="${currentCat===c.id}"><span>${esc(c.label)}</span><span class="category-count">${c.count}</span></button>`).join('')}
+  </div>
+  <div class="local-model-grid">
+   ${filtered.length?filtered.map(transcriptionModelCard).join(''):`<div class="quiet-empty" style="grid-column:1/-1;padding:40px 20px;">${icon('audio')}<p>Belum ada model terpasang pada kategori ini.</p></div>`}
+  </div>`;
+};
 
 // Switch visibility in place: preserve scroll, prompt drafts and live generation.
 function selectNoteTab(id){

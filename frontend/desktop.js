@@ -1,6 +1,6 @@
 /* Notely 2.2 desktop adapter. No CDN, credentials protected locally with Windows DPAPI. */
 'use strict';
-const engine = {base:'',token:'',ready:false, gpu:false, gpuReport:'', selectedSpeaker:null, selectedMic:null, state:'idle', since:0, polling:false, currentJob:'',summaryJob:'', transcribeJob:'',ollamaJob:'',modelReady:false,previews:[],previewSignature:'', lastSession:null, cudaJob:'', cudaDownloaded:false, hasNvidia:false, preferCuda:true};
+const engine = {base:'',token:'',ready:false, gpu:false, gpuReport:'', selectedSpeaker:null, selectedMic:null, state:'idle', since:0, polling:false, currentJob:'',transcriptionDownloadJob:'',summaryJob:'', transcribeJob:'',ollamaJob:'',modelReady:false,previews:[],previewSignature:'', lastSession:null, cudaJob:'', cudaDownloaded:false, hasNvidia:false, preferCuda:true};
 const choiceIds = {
  'maleo-turbo':'Indonesia Turbo (terlatih, GPU)', 'maleo-small':'Indonesia Small (terlatih)',
  'whisper-small':'Whisper small (umum)', 'whisper-medium':'Whisper medium (umum)',
@@ -39,7 +39,7 @@ function showStartupSplash(){
       <div class="splash-brand-copy-wrap">
         <div class="splash-brand-copy">
           <span class="splash-brand-name">Notely</span>
-          <span class="splash-version-tag">v${window.APP_VERSION||'1.3.24'}</span>
+          <span class="splash-version-tag">v${window.APP_VERSION||'1.3.25'}</span>
         </div>
         <div class="splash-brand-sub">Ruang catatan &amp; transkripsi AI lokal</div>
       </div>
@@ -413,6 +413,18 @@ async function poll(){
     const cb=document.getElementById('wizard-use-cuda');if(cb)cb.checked=false;
   }
  }
+ if(engine.transcriptionDownloadJob&&s.jobs?.[engine.transcriptionDownloadJob]){
+  const tj=s.jobs[engine.transcriptionDownloadJob];
+  if(tj.status==='done'){
+   engine.transcriptionDownloadJob='';
+   if(typeof loadTranscriptionSizes==='function')loadTranscriptionSizes(true);
+   toast('Model transkripsi berhasil diunduh.');
+  }else if(tj.status==='error'){
+   const err=tj.message||'Unduhan gagal.';engine.transcriptionDownloadJob='';
+   alertError('Model transkripsi: '+err);
+   if(state.page==='settings'&&state.tab==='transcription')refreshPage();
+  }
+ }
  if(engine.currentJob&&s.jobs?.[engine.currentJob]){
   const j=s.jobs[engine.currentJob];const el=document.getElementById('wizard-status');
   if(el)el.textContent=(j.status==='running'?'Menyiapkan model: ':'')+(j.message||'');
@@ -425,10 +437,19 @@ async function poll(){
    window.__notelyStatus=j.result?.backend||'Model siap';
    const note=document.querySelector('.app-strip .preview-note');
    if(note)note.innerHTML=`<span class="dot"></span>${esc(window.__notelyStatus)}`;
+   if(typeof loadTranscriptionSizes==='function')loadTranscriptionSizes(true);
+   if(!document.getElementById('setup-wizard')&&state.page==='settings'&&state.tab==='transcription'){
+    const activeM=models.find(x=>x.id===state.settings.model);
+    toast((activeM?activeM.name:'Model transkripsi')+' siap digunakan.');
+   }
   }
   if(j.status==='error'){
    engine.currentJob='';const el=document.getElementById('wizard-status');if(el)el.textContent='Persiapan gagal: '+j.message;
    const button=document.getElementById('wizard-install');if(button)button.disabled=false;
+   if(!document.getElementById('setup-wizard')){
+    alertError('Gagal menyiapkan model: '+j.message);
+    if(state.page==='settings'&&state.tab==='transcription')refreshPage();
+   }
   }
  }
  if(state.recording){const timer=document.getElementById('demo-timer');if(timer)timer.textContent=ts(Number(s.elapsed||0));}
@@ -549,6 +570,35 @@ async function reprocessAudio(){
  try{const j=await api('/reprocess',{session:m.id,model:choiceIds[state.settings.model],gpu:engine.preferCuda?'Otomatis':'CPU'});engine.transcribeJob=j.job;toast('Memproses audio dengan model yang dipilih…');}
  catch(e){alertError(e);}
 }
+async function selectTranscriptionModel(id){
+ const m=models.find(x=>x.id===id);
+ if(!m||!choiceIds[id])return;
+ if(engine.state!=='idle')return toast('Hentikan dan selesaikan rekaman terlebih dahulu.');
+ if(engine.currentJob||engine.transcriptionDownloadJob)return toast('Tunggu proses model transkripsi yang sedang berjalan selesai.');
+ state.settings.model=id;persistSettings();engine.modelReady=false;
+ if(state.page==='settings'&&state.tab==='transcription')refreshPage();
+ if(!engine.ready)return toast('Pilihan model disimpan.');
+ try{
+  if(!await ensureModelStorage())return;
+  const useGpu=(engine.preferCuda&&engine.hasNvidia&&engine.cudaDownloaded)?'Otomatis':'CPU';
+  const res=await api('/model/prepare',{model:choiceIds[id],gpu:useGpu});
+  engine.currentJob=res.job;
+  if(!m.installed&&typeof beginTranscriptionDownload==='function')beginTranscriptionDownload(res.job,id);
+  toast(m.installed?`Beralih ke ${m.name}…`:`Mengunduh dan menyiapkan ${m.name}…`);
+ }catch(e){alertError('Gagal mengganti model: '+e.message);if(state.page==='settings'&&state.tab==='transcription')refreshPage();}
+}
+async function downloadTranscriptionModel(id){
+ const m=models.find(x=>x.id===id);
+ if(!m||!choiceIds[id])return;
+ if(engine.currentJob||engine.transcriptionDownloadJob)return toast('Satu proses model transkripsi sedang berjalan.');
+ try{
+  if(!await ensureModelStorage())return;
+  const res=await api('/transcription/download',{model:choiceIds[id]});
+  engine.transcriptionDownloadJob=res.job;
+  if(typeof beginTranscriptionDownload==='function')beginTranscriptionDownload(res.job,id);
+  toast(`Mengunduh ${m.name} di latar belakang…`);
+ }catch(e){alertError('Unduhan gagal: '+e.message);}
+}
 async function downloadOllama(){
  if(state.settings.provider!=='ollama')return;
  const model=state.settings.summaryModel;
@@ -632,8 +682,22 @@ handleClick=function(action,id){
  if(action==='choose-storage')return chooseModelStorage().catch(alertError);
  if(action==='test-provider')return testProvider();
  if(action==='save-ai')return saveApiKey().then(()=>{persistSettings();toast('API key dan pengaturan disimpan di komputer ini.');}).catch(alertError);
- if(action==='delete-local')return modal('Hapus model lokal?',esc(id)+' akan dihapus dari penyimpanan Notely.',['Batal','Hapus'].map((v,i)=>[v,i?'confirm-delete-local':'close-modal',i?'accent':''])),state.deleteModel=id;
+ if(action==='delete-local'){state.deleteModel=id;return modal('Hapus model lokal?',esc(id)+' akan dihapus dari penyimpanan Notely.',['Batal','Hapus'].map((v,i)=>[v,i?'confirm-delete-local':'close-modal',i?'accent':'']));}
  if(action==='confirm-delete-local'){closeModal();return api('/ollama/delete',{model:state.deleteModel}).then(()=>loadLocalCatalog()).then(()=>toast('Model dihapus.')).catch(alertError);}
+ if(action==='delete-transcription'){
+  const m=models.find(x=>x.id===id);state.deleteTranscriptionModel=id;
+  return modal('Hapus model transkripsi?',`<strong>${esc(m?.name||id)}</strong> akan dihapus dari penyimpanan lokal Notely. Anda bisa mengunduhnya lagi kapan saja.`,[['Batal','close-modal',''],['Hapus','confirm-delete-transcription','danger']]);
+ }
+ if(action==='confirm-delete-transcription'){
+  closeModal();const delId=state.deleteTranscriptionModel;const m=models.find(x=>x.id===delId);
+  return api('/transcription/delete',{model:choiceIds[delId]}).then(()=>{
+   if(m)m.installed=false;
+   if(state.settings.model===delId)engine.modelReady=false;
+   if(typeof loadTranscriptionSizes==='function')loadTranscriptionSizes(true);
+   toast('Model transkripsi dihapus.');
+  }).catch(alertError);
+ }
+ if(action==='download-transcription')return downloadTranscriptionModel(id);
  if(action==='ai-connection')return refreshProviderModels();
  if(action==='download-ollama-model')return downloadOllama();
  if(action==='ollama-gpu-test')return testOllamaGpu();
@@ -642,7 +706,7 @@ handleClick=function(action,id){
  if(action==='import-audio')return showAudioImport();
  if(action==='desktop-only')return native()('open_storage').catch(alertError);
  if(action==='recording-info')return native()('open_storage').catch(alertError);
- if(action==='choose-model'){state.settings.model=id;persistSettings();engine.modelReady=false;return showWizard();}
+ if(action==='choose-model')return selectTranscriptionModel(id);
  if(action==='about')return modal('Tentang Notely Desktop','Notely adalah aplikasi transkripsi dan ringkasan rekaman lokal. Pilih model saat penyiapan awal. Pastikan Anda memiliki izin perekaman dari pihak yang relevan.',[['Tutup','close-modal','']]);
  if(action==='quick-menu')return showWizard();
  return prototypeClick(action,id);
@@ -663,50 +727,104 @@ document.addEventListener('change',e=>{
 });
 /* Override previous preview-only audio input action before it executes. */
 document.getElementById('audio-file').replaceWith(document.getElementById('audio-file').cloneNode(true));
-function showWizard(){
- if(document.getElementById('setup-wizard'))return;
- if(engine.deviceChecked&&!engine.hasNvidia&&state.settings.model==='maleo-turbo')state.settings.model='maleo-small';
- const root=document.createElement('div');root.id='setup-wizard';root.innerHTML=`<div class="wizard-card" role="dialog" aria-modal="true" aria-label="Persiapan awal Notely">
- <div id="wizard-welcome" class="wizard-stage"><img class="wizard-logo" src="assets/notely.svg" alt="Notely"><span class="wizard-overline">NOTELY / SELAMAT DATANG</span><h2>Semua hal penting, dalam satu catatan.</h2><p>Rekam, transkripsikan, dan buat ringkasan dengan AI pilihan Anda.</p>
- <div class="wizard-benefits"><div>◈ &nbsp; Rekaman dan transkrip tersimpan di komputer Anda</div><div>◈ &nbsp; Model bahasa Indonesia yang bisa dipakai offline</div><div>◈ &nbsp; Unduh hanya komponen yang diperlukan</div></div>
- <button class="button accent wizard-primary" id="wizard-start" ${engine.deviceChecked?'':'disabled'}>${engine.deviceChecked?'Mulai persiapan':'Memeriksa perangkat…'} <span aria-hidden="true">→</span></button></div>
- <div id="wizard-settings" class="wizard-stage" hidden><img class="wizard-logo" src="assets/notely.svg" alt="Notely"><span class="wizard-overline">LANGKAH 1 DARI 2 / PILIH MODEL</span><h2>Sesuaikan Notely</h2><p>Komponen akan diunduh sekali. Notely akan menggunakan kembali yang sudah tersedia.</p>
- <div class="wizard-model-grid"><div class="wizard-field-group"><label for="wizard-model">Model untuk transkripsi</label><select id="wizard-model">${models.map(m=>`<option value="${m.id}" ${m.id===state.settings.model?'selected':''}>${esc(m.name)} · ${esc(m.size)}</option>`).join('')}</select>
- <p class="wizard-note" id="wizard-gpu-note">${esc(window.__notelyGpuStatus||'Mendeteksi GPU NVIDIA secara otomatis…')}</p>
- <label class="wizard-gpu-choice"><input id="wizard-use-cuda" type="checkbox" ${engine.hasNvidia?'checked':'disabled'}> Gunakan percepatan NVIDIA CUDA (jika tersedia)</label><p class="wizard-note">Komponen CUDA membutuhkan unduhan dan ruang penyimpanan tambahan. Jika tidak tersedia, mode CPU tetap bisa dipilih.</p>
- </div><div class="wizard-field-group"><label for="wizard-provider">Ringkasan AI</label><select id="wizard-provider">${Object.entries(providers).map(([id,p])=>`<option value="${id}" ${id===state.settings.provider?'selected':''}>${esc(p.name)} — ${id==='ollama'?'Lokal':'Online (API key)'}</option>`).join('')}</select>
- <label>Model untuk ringkasan</label><select id="wizard-summary-model"></select>
- <div id="wizard-key-area"><label>API key (bisa diisi nanti)</label><input id="wizard-api-key" class="control-select" type="password" placeholder="Kunci pribadi penyedia AI" autocomplete="off"></div>
- <p class="wizard-note">AI online memerlukan API key.</p></div></div>
- 
- <div class="wizard-actions"><button class="button accent" id="wizard-install">Unduh & siapkan model</button></div></div>
- <div id="wizard-download" class="wizard-stage" hidden><img class="wizard-logo" src="assets/notely.svg" alt="Notely"><span class="wizard-overline">LANGKAH 2 DARI 2 / PERSIAPAN KOMPONEN</span><h2>Menyiapkan Notely</h2><p>Unduhan diproses secara lokal. Jangan tutup aplikasi sampai persiapan selesai.</p>
- <div class="wizard-download-item"><strong>Mesin transkripsi</strong><span>Maleo / Whisper</span></div>
- <div class="wizard-download-item"><strong>Percepatan NVIDIA</strong><span>Hanya saat diperlukan</span></div>
- <div class="wizard-progress-track"><div id="wizard-progress-bar"></div></div>
- <div id="wizard-status" class="wizard-status" role="status" aria-live="polite">Menunggu persiapan…</div>
- <div class="wizard-actions"><button class="button" id="wizard-back" type="button">Kembali</button><button class="button accent" id="wizard-finish" disabled>Selesai & buka Notely</button></div></div></div>`;
- document.body.appendChild(root);
- if(typeof loadTranscriptionSizes==='function')loadTranscriptionSizes();
- const stages=['wizard-welcome','wizard-settings','wizard-download'];
- const stage=(name)=>stages.forEach(x=>root.querySelector('#'+x).hidden=(x!==name));
- root.querySelector('#wizard-start').addEventListener('click',()=>stage('wizard-settings'));
- root.querySelector('#wizard-back').addEventListener('click',()=>{
-   if(engine.currentJob||engine.cudaJob)return;
-   root.querySelector('#wizard-install').disabled=false;stage('wizard-settings');
- });
- root.querySelector('#wizard-model').addEventListener('change',e=>{state.settings.model=e.target.value;persistSettings();engine.modelReady=false;});
- function renderWizardProvider(){
-  const id=state.settings.provider;
-  state.apiKey=state.savedKeys?.[id]||'';root.querySelector('#wizard-api-key').value=state.apiKey;
-  root.querySelector('#wizard-summary-model').innerHTML=providers[id].options.map(([key,label])=>`<option value="${esc(key)}" ${key===state.settings.summaryModel?'selected':''}>${esc(label)}</option>`).join('');
-  root.querySelector('#wizard-key-area').hidden=id==='ollama';
+ function buildWizardTranscriptionOptions(){
+  const groups=[
+   {key:'id',label:'Bahasa Indonesia — Rekomendasi'},
+   {key:'multi-light',label:'Multibahasa — Ringan & Seimbang'},
+   {key:'multi-pro',label:'Multibahasa — Akurasi Tinggi (GPU)'}
+  ];
+  return groups.map(g=>{
+   const items=models.filter(m=>(m.category||m.group)===g.key);
+   if(!items.length)return '';
+   return `<optgroup label="${esc(g.label)}">${items.map(m=>`<option value="${esc(m.id)}" ${m.id===state.settings.model?'selected':''}>${esc(m.name)} · ${esc(m.size)}</option>`).join('')}</optgroup>`;
+  }).join('');
  }
- root.querySelector('#wizard-provider').addEventListener('change',e=>{state.settings.provider=e.target.value;state.settings.summaryModel=providers[e.target.value].options[0][0];persistSettings();renderWizardProvider();});
- root.querySelector('#wizard-summary-model').addEventListener('change',e=>{state.settings.summaryModel=e.target.value;persistSettings();});
- root.querySelector('#wizard-api-key').value=state.apiKey;
- root.querySelector('#wizard-api-key').addEventListener('input',e=>{state.apiKey=e.target.value;});
- renderWizardProvider();
+ function buildWizardSummaryOptions(providerId){
+  if(providerId==='ollama'&&typeof localCatalog!=='undefined'&&Array.isArray(localCatalog.models)&&localCatalog.models.length){
+   const groups=[
+    {key:'light',label:'Ringan & Cepat — Laptop RAM 4–8 GB'},
+    {key:'balanced',label:'Seimbang — Rekomendasi (RAM 8–16 GB)'},
+    {key:'flagship',label:'Paling Cerdas — PC Kuat (RAM 16 GB+)'}
+   ];
+   return groups.map(g=>{
+    const items=localCatalog.models.filter(m=>m.category===g.key);
+    if(!items.length)return '';
+    return `<optgroup label="${esc(g.label)}">${items.map(m=>`<option value="${esc(m.id)}" ${m.id===state.settings.summaryModel?'selected':''}>${esc(m.name)} · ${esc(typeof sizeLabel==='function'?sizeLabel(m):'')}</option>`).join('')}</optgroup>`;
+   }).join('');
+  }
+  return (providers[providerId]?.options||[]).map(([key,label])=>`<option value="${esc(key)}" ${key===state.settings.summaryModel?'selected':''}>${esc(label)}</option>`).join('');
+ }
+ function showWizard(){
+  if(document.getElementById('setup-wizard'))return;
+  if(engine.deviceChecked&&!engine.hasNvidia&&state.settings.model==='maleo-turbo')state.settings.model='maleo-small';
+  const root=document.createElement('div');root.id='setup-wizard';root.innerHTML=`<div class="wizard-card" role="dialog" aria-modal="true" aria-label="Persiapan awal Notely">
+  <div id="wizard-welcome" class="wizard-stage"><img class="wizard-logo" src="assets/notely.svg" alt="Notely"><span class="wizard-overline">NOTELY / SELAMAT DATANG</span><h2>Semua hal penting, dalam satu catatan.</h2><p>Rekam, transkripsikan, dan buat ringkasan dengan AI pilihan Anda.</p>
+  <div class="wizard-benefits"><div>◈ &nbsp; Rekaman dan transkrip tersimpan di komputer Anda</div><div>◈ &nbsp; Model bahasa Indonesia yang bisa dipakai offline</div><div>◈ &nbsp; Unduh hanya komponen yang diperlukan</div></div>
+  <button class="button accent wizard-primary" id="wizard-start" ${engine.deviceChecked?'':'disabled'}>${engine.deviceChecked?'Mulai persiapan':'Memeriksa perangkat…'} <span aria-hidden="true">→</span></button></div>
+  <div id="wizard-settings" class="wizard-stage" hidden><img class="wizard-logo" src="assets/notely.svg" alt="Notely"><span class="wizard-overline">LANGKAH 1 DARI 2 / PILIH MODEL</span><h2>Sesuaikan Notely</h2><p>Model sudah dikelompokkan berdasarkan kebutuhan &amp; kemampuan laptop Anda. Bisa diganti kapan saja di Pengaturan.</p>
+  <div class="wizard-model-grid"><div class="wizard-field-group"><label for="wizard-model">Model untuk transkripsi</label><select id="wizard-model">${buildWizardTranscriptionOptions()}</select>
+  <div class="wizard-model-hint" id="wizard-model-hint"></div>
+  <p class="wizard-note" id="wizard-gpu-note">${esc(window.__notelyGpuStatus||'Mendeteksi GPU NVIDIA secara otomatis…')}</p>
+  <label class="wizard-gpu-choice"><input id="wizard-use-cuda" type="checkbox" ${engine.hasNvidia?'checked':'disabled'}> Gunakan percepatan NVIDIA CUDA (jika tersedia)</label><p class="wizard-note">Komponen CUDA membutuhkan unduhan dan ruang penyimpanan tambahan. Jika tidak tersedia, mode CPU tetap bisa dipilih.</p>
+  </div><div class="wizard-field-group"><label for="wizard-provider">Ringkasan AI</label><select id="wizard-provider">${Object.entries(providers).map(([id,p])=>`<option value="${id}" ${id===state.settings.provider?'selected':''}>${esc(p.name)} — ${id==='ollama'?'Lokal':'Online (API key)'}</option>`).join('')}</select>
+  <label for="wizard-summary-model">Model untuk ringkasan</label><select id="wizard-summary-model"></select>
+  <div class="wizard-model-hint" id="wizard-summary-hint"></div>
+  <div id="wizard-key-area"><label>API key (bisa diisi nanti)</label><input id="wizard-api-key" class="control-select" type="password" placeholder="Kunci pribadi penyedia AI" autocomplete="off"></div>
+  <p class="wizard-note">AI online memerlukan API key.</p></div></div>
+  
+  <div class="wizard-actions"><button class="button accent" id="wizard-install">Unduh & siapkan model</button></div></div>
+  <div id="wizard-download" class="wizard-stage" hidden><img class="wizard-logo" src="assets/notely.svg" alt="Notely"><span class="wizard-overline">LANGKAH 2 DARI 2 / PERSIAPAN KOMPONEN</span><h2>Menyiapkan Notely</h2><p>Unduhan diproses secara lokal. Jangan tutup aplikasi sampai persiapan selesai.</p>
+  <div class="wizard-download-item"><strong>Mesin transkripsi</strong><span>Maleo / Whisper</span></div>
+  <div class="wizard-download-item"><strong>Percepatan NVIDIA</strong><span>Hanya saat diperlukan</span></div>
+  <div class="wizard-progress-track"><div id="wizard-progress-bar"></div></div>
+  <div id="wizard-status" class="wizard-status" role="status" aria-live="polite">Menunggu persiapan…</div>
+  <div class="wizard-actions"><button class="button" id="wizard-back" type="button">Kembali</button><button class="button accent" id="wizard-finish" disabled>Selesai & buka Notely</button></div></div></div>`;
+  document.body.appendChild(root);
+  if(typeof loadTranscriptionSizes==='function')loadTranscriptionSizes();
+  const stages=['wizard-welcome','wizard-settings','wizard-download'];
+  const stage=(name)=>stages.forEach(x=>root.querySelector('#'+x).hidden=(x!==name));
+  function updateWizardModelHint(){
+   const box=root.querySelector('#wizard-model-hint');
+   const m=models.find(x=>x.id===state.settings.model)||models[0];
+   if(!box||!m)return;
+   const catClass=m.category==='multi-pro'?'cat-flagship':m.category==='multi-light'?'cat-balanced':'cat-light';
+   box.innerHTML=`<div class="wizard-hint-head"><span class="category-tag ${catClass}">${esc(m.catLabel||m.quality)}</span><span class="wizard-hint-hw">${esc(m.hwRec||'CPU / GPU')}</span></div><p>${esc(m.setupNote||m.hint)}</p>`;
+  }
+  function updateWizardSummaryHint(){
+   const box=root.querySelector('#wizard-summary-hint');
+   if(!box)return;
+   const id=state.settings.provider;
+   if(id==='ollama'&&typeof localCatalog!=='undefined'){
+    const m=(localCatalog.models||[]).find(x=>x.id===state.settings.summaryModel);
+    if(m){
+     const catLabel=m.category==='flagship'?'Paling Cerdas':m.category==='balanced'?'Seimbang':'Ringan & Cepat';
+     const catClass=m.category==='flagship'?'cat-flagship':m.category==='balanced'?'cat-balanced':'cat-light';
+     box.innerHTML=`<div class="wizard-hint-head"><span class="category-tag ${catClass}">${esc(catLabel)}</span><span class="wizard-hint-hw">RAM ${esc(m.ramRec||'8 GB')} · VRAM ${esc(m.vramRec||'4 GB')}</span></div><p>${esc(m.description)}</p>`;
+     box.hidden=false;return;
+    }
+   }
+   box.innerHTML=`<div class="wizard-hint-head"><span class="category-tag cat-balanced">Online API</span><span class="wizard-hint-hw">Tidak memakai RAM/GPU</span></div><p>Diproses melalui server ${esc(providers[id]?.name||'AI')} menggunakan API key Anda.</p>`;
+   box.hidden=false;
+  }
+  root.querySelector('#wizard-start').addEventListener('click',()=>stage('wizard-settings'));
+  root.querySelector('#wizard-back').addEventListener('click',()=>{
+    if(engine.currentJob||engine.cudaJob)return;
+    root.querySelector('#wizard-install').disabled=false;stage('wizard-settings');
+  });
+  root.querySelector('#wizard-model').addEventListener('change',e=>{state.settings.model=e.target.value;persistSettings();engine.modelReady=false;updateWizardModelHint();});
+  function renderWizardProvider(){
+   const id=state.settings.provider;
+   state.apiKey=state.savedKeys?.[id]||'';root.querySelector('#wizard-api-key').value=state.apiKey;
+   root.querySelector('#wizard-summary-model').innerHTML=buildWizardSummaryOptions(id);
+   root.querySelector('#wizard-key-area').hidden=id==='ollama';
+   updateWizardSummaryHint();
+  }
+  root.querySelector('#wizard-provider').addEventListener('change',e=>{state.settings.provider=e.target.value;state.settings.summaryModel=providers[e.target.value].options[0][0];persistSettings();renderWizardProvider();});
+  root.querySelector('#wizard-summary-model').addEventListener('change',e=>{state.settings.summaryModel=e.target.value;persistSettings();updateWizardSummaryHint();});
+  root.querySelector('#wizard-api-key').value=state.apiKey;
+  root.querySelector('#wizard-api-key').addEventListener('input',e=>{state.apiKey=e.target.value;});
+  updateWizardModelHint();
+  renderWizardProvider();
  root.querySelector('#wizard-install').addEventListener('click',async ()=>{
   engine.preferCuda=Boolean(root.querySelector('#wizard-use-cuda')?.checked)&&engine.hasNvidia;
   if(!engine.preferCuda&&state.settings.model==='maleo-turbo'){
