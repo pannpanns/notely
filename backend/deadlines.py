@@ -112,6 +112,9 @@ Tugasmu adalah menganalisis teks sumber (bisa berasal dari teks langsung atau ta
    - 'sedang': Perkuliahan/kuliah Google Meet reguler, tugas mingguan, laporan.
    - 'rendah': Bacaan opsional atau materi santai.
 6. Multi-Gambar: Jika terdapat lebih dari satu bagian `[Teks dari Tangkapan Layar 1]`, `[Teks dari Tangkapan Layar 2]`, dst., wajib mengekstrak SEMUA jadwal dan tugas dari setiap gambar ke dalam satu array JSON.
+7. Aturan Judul & Catatan (`description`):
+   - `title` harus bersih, singkat, dan langsung ke inti kegiatan/tugas (contoh: "Tugas Design Thinking", "Ke Rumah Teman", "Tugas UTS"). JANGAN menyertakan kata waktu ("besok", "hari ini", "jumat depan") atau kalimat permohonan ("saya ada", "tolong dibuatkan jadwalnya") di dalam `title`.
+   - `description` JANGAN PERNAH menyalin mentah kalimat prompt pengguna (seperti "saya ada tugas ... tolong dibuatkan jadwalnya" atau "besok saya ada ..."). Isi `description` HANYA jika ada informasi tambahan yang benar-benar berguna (misal link Google Meet/Zoom, ruang/lokasi detail, format pengumpulan file, atau daftar materi). Jika tidak ada detail tambahan selain judul & waktu, WAJIB isi `"description": ""`.
 
 [REFERENSI WAKTU SAAT INI]
 Hari ini adalah: {ref_date_str}
@@ -354,22 +357,53 @@ def extract_deadlines_heuristically(text: str, ref_date: datetime.date = None) -
                         h += 12
                     target_time = f'{h:02d}:00'
 
-        # 3. Clean Title & Course
-        m_task = re.search(r'\b((?:tugas|kuis|revisi|laporan|ujian|pr|presentasi|proyek|makalah|resume|uas|uts|kuliah|perkuliahan)\b(?:\s+(?!deadline|tenggat|jam|pukul|hari|besok|lusa|minggu|senin|selasa|rabu|kamis|jumat|sabtu|tanggal|tgl|tolong|dikumpul|kumpul|nya)[a-zA-Z0-9]+){0,5})', chunk, re.IGNORECASE)
+        # 3. Clean Title & Course (strip conversational fillers, time clauses, and trailing prepositions)
+        m_task = re.search(
+            r'\b((?:tugas|kuis|revisi|laporan|ujian|pr|presentasi|proyek|makalah|resume|uas|uts|kuliah|perkuliahan)\b'
+            r'(?:\s+(?!(?:deadline|tenggat|jam|pukul|hari|besok|lusa|minggu|senin|selasa|rabu|kamis|jumat|sabtu|tanggal|tgl|tolong|mohon|dikumpul|kumpul|nya|dengan|untuk|pada|buat|dibuatkan|buatkan|jadwalkan|jadwalnya|ya|dong|nih)\b)[a-zA-Z0-9]+){0,5})',
+            chunk,
+            re.IGNORECASE,
+        )
         if m_task:
             clean_title = m_task.group(1).strip()
         else:
-            clean_title = re.sub(r'(?i)\b(deadline|tenggat|dikumpul|kumpul|jam|pukul|hari|lagi|besok|lusa|depan|senin|selasa|rabu|kamis|jumat|sabtu|minggu|tanggal|tgl|\d{1,2}[:.]\d{2}|\d+\s*hari)\b.*$', '', chunk).strip()
-            clean_title = re.sub(r'^(?:halo|hai|tolong|mohon|buatkan|jadwalkan|catat|ingatkan|masukkan)?\s*(?:saya\s+ada|ada|terdapat)?\s*', '', clean_title, flags=re.IGNORECASE).strip()
+            # Strip leading relative dates & conversational intros without wiping the rest of the sentence
+            clean_title = chunk.strip()
+            clean_title = re.sub(
+                r'^(?:(?:halo|hai|tolong|mohon|silakan|buatkan|dibuatkan|jadwalkan|catat|catatkan|ingatkan|masukkan|bantu)\s+)*',
+                '',
+                clean_title,
+                flags=re.IGNORECASE,
+            ).strip()
+            clean_title = re.sub(
+                r'^(?:(?:hari\s*ini|besok|lusa|minggu\s*depan|(?:senin|selasa|rabu|kamis|jumat|jum\'at|sabtu|minggu)\s*(?:depan|ini|besok)?)\s*)+',
+                '',
+                clean_title,
+                flags=re.IGNORECASE,
+            ).strip()
+            clean_title = re.sub(
+                r'^(?:(?:saya|aku|gue|gw|kami|kita)\s+)?(?:ada|punya|mau|ingin|akan|rencana|bakal|mau\s+pergi|pergi)\s+',
+                '',
+                clean_title,
+                flags=re.IGNORECASE,
+            ).strip()
+            # Strip trailing deadline/time/request clauses
+            clean_title = re.sub(
+                r'(?i)\s*(?:\b(?:dengan|untuk|pada)\s+)?\b(?:deadline|tenggat|dikumpul|kumpul|jam|pukul|hari\s*ini|besok|lusa|minggu\s*depan|\d+\s*hari\s*lagi|\d+\s*minggu\s*lagi|senin|selasa|rabu|kamis|jumat|sabtu|minggu|tanggal|tgl|tolong|mohon|dibuatkan|buatkan|jadwalkan|jadwalnya|\d{1,2}[:.]\d{2})\b.*$',
+                '',
+                clean_title,
+            ).strip()
             clean_title = re.sub(r'[,:\-–]+$', '', clean_title).strip()
             if not clean_title or len(clean_title) < 3:
                 clean_title = chunk[:40].strip()
 
+        # Trim stray trailing Indonesian prepositions/fillers (e.g. "... Dengan", "... Untuk")
+        clean_title = re.sub(r'(?i)(?:\s+\b(?:dengan|untuk|pada|yang|di|ke|dari|nya|ya|dong|nih)\b)+$', '', clean_title).strip()
         title_formatted = ' '.join(w.upper() if w.upper() in ('UTS', 'UAS', 'AI', 'PR', 'TI', 'SI', 'DKV', 'PTI', 'PBO') else w.capitalize() for w in clean_title.split())
 
         course = 'Umum'
         for kw in ['fisika', 'matematika', 'kalkulus', 'basis data', 'pbo', 'ai', 'kecerdasan buatan', 'pemrograman', 'jaringan', 'algoritma', 'alpro', 'kimia', 'biologi', 'akuntansi', 'manajemen', 'pti', 'ti', 'si', 'if', 'dkv']:
-            if kw in c_lower:
+            if re.search(rf'\b{re.escape(kw)}\b', c_lower):
                 course = kw.upper() if len(kw) <= 4 or kw in ('pbo', 'ai', 'pr', 'pti', 'dkv') else kw.title()
                 break
 
@@ -379,13 +413,17 @@ def extract_deadlines_heuristically(text: str, ref_date: datetime.date = None) -
         elif any(w in c_lower for w in ['bacaan', 'opsional', 'santai', 'ringan']):
             priority = 'rendah'
 
+        # Only populate description if there is concrete extra metadata (URL/link), never dump raw user prompt
+        url_match = re.search(r'https?://[^\s\)\],]+', chunk)
+        clean_desc = f'Link: {url_match.group(0)}' if url_match else ''
+
         results.append({
             'id': f'dl_{int(time.time()*1000)}_{uuid.uuid4().hex[:6]}',
             'title': title_formatted,
             'course': course,
             'deadline': target_date.strftime('%Y-%m-%d'),
             'time': target_time,
-            'description': chunk.strip(),
+            'description': clean_desc,
             'priority': priority,
             'reminder': 60 if any(w in c_lower for w in ['meet', 'kuliah', 'zoom', 'tatap muka']) else 30,
             'status': 'pending',
@@ -394,7 +432,25 @@ def extract_deadlines_heuristically(text: str, ref_date: datetime.date = None) -
 
     return results
 
-def _clean_json_output(raw_text: str) -> list[dict]:
+def _sanitize_description(desc: str, title: str, raw_prompt: str = '') -> str:
+    """Drop raw conversational prompt echoes or redundant title repeats from description."""
+    d = str(desc or '').strip()
+    if not d:
+        return ''
+    norm = lambda s: re.sub(r'\s+', ' ', re.sub(r'[^\w\s]', '', s.lower())).strip()
+    nd = norm(d)
+    if not nd or nd == norm(title):
+        return ''
+    if raw_prompt:
+        np = norm(raw_prompt)
+        if np and (nd == np or (len(nd) >= 10 and (nd in np or np in nd) and not re.search(r'https?://', d))):
+            return ''
+    if re.search(r'(?i)\b(tolong\s+(?:di)?buatkan|tolong\s+jadwalkan|ekstraksi\s+otomatis\s+dari\s+prompt)\b', d) and not re.search(r'https?://', d):
+        return ''
+    return d
+
+
+def _clean_json_output(raw_text: str, raw_prompt: str = '') -> list[dict]:
     text = raw_text.strip()
     # Strip markdown code blocks if wrapped
     if text.startswith('```'):
@@ -471,7 +527,7 @@ def _clean_json_output(raw_text: str) -> list[dict]:
                 'course': course_val,
                 'deadline': deadline,
                 'time': time_str,
-                'description': str(item.get('description') or '').strip(),
+                'description': _sanitize_description(item.get('description') or '', title, raw_prompt),
                 'priority': priority,
                 'reminder': int(item.get('reminder', 60 if any(w in title.lower() for w in ['meet', 'kuliah', 'zoom', 'tatap muka']) else 30)),
                 'status': 'pending',
@@ -565,7 +621,7 @@ def extract_deadlines(
             except Exception:
                 pass
 
-    items = _clean_json_output(raw_response) if raw_response else []
+    items = _clean_json_output(raw_response, prompt) if raw_response else []
     if not items:
         # Fallback to deterministic heuristic Indonesian deadline extractor per screenshot & prompt
         seen_keys = set()

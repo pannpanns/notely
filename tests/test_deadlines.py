@@ -172,6 +172,7 @@ class DeadlinesTests(unittest.TestCase):
         self.assertEqual(items[0]['deadline'], '2026-11-23')
         self.assertEqual(items[0]['time'], '20:00')
         self.assertEqual(items[0]['priority'], 'tinggi')
+        self.assertEqual(items[0]['description'], '')
 
     def test_heuristic_polite_prefix(self):
         import datetime
@@ -182,6 +183,32 @@ class DeadlinesTests(unittest.TestCase):
         self.assertEqual(items[0]['title'], 'Tugas UTS')
         self.assertEqual(items[0]['deadline'], '2026-11-24')
         self.assertEqual(items[0]['time'], '20:00')
+        self.assertEqual(items[0]['description'], '')
+
+    def test_heuristic_clean_prompt_no_raw_echo_and_word_boundary_course(self):
+        import datetime
+        ref = datetime.date(2026, 12, 5)
+        items1 = extract_deadlines_heuristically(
+            "saya ada tugas design thingking dengan tenggat jumat minggu depan tolong dibuatkan jadwalnya",
+            ref_date=ref
+        )
+        self.assertEqual(len(items1), 1)
+        self.assertEqual(items1[0]['title'], 'Tugas Design Thingking')
+        self.assertEqual(items1[0]['course'], 'Umum')
+        self.assertEqual(items1[0]['description'], '')
+
+        items2 = extract_deadlines_heuristically("besok saya ada kerumah temen saya", ref_date=ref)
+        self.assertEqual(len(items2), 1)
+        self.assertEqual(items2[0]['title'], 'Kerumah Temen Saya')
+        self.assertEqual(items2[0]['deadline'], '2026-12-06')
+        self.assertEqual(items2[0]['description'], '')
+
+        cleaned = _clean_json_output(
+            '[{"title":"Tugas Design Thinking","course":"Umum","deadline":"2026-12-11","time":"23:59","description":"saya ada tugas design thinking dengan tenggat jumat minggu depan tolong dibuatkan jadwalnya","priority":"sedang"}]',
+            raw_prompt="saya ada tugas design thinking dengan tenggat jumat minggu depan tolong dibuatkan jadwalnya"
+        )
+        self.assertEqual(len(cleaned), 1)
+        self.assertEqual(cleaned[0]['description'], '')
 
     def test_server_status_preserves_deadline_extract_result(self):
         import tempfile, shutil, time

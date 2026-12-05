@@ -39,7 +39,7 @@ function showStartupSplash(){
       <div class="splash-brand-copy-wrap">
         <div class="splash-brand-copy">
           <span class="splash-brand-name">Notely</span>
-          <span class="splash-version-tag">v${window.APP_VERSION||'1.3.22'}</span>
+          <span class="splash-version-tag">v${window.APP_VERSION||'1.3.23'}</span>
         </div>
         <div class="splash-brand-sub">Ruang catatan &amp; transkripsi AI lokal</div>
       </div>
@@ -129,10 +129,11 @@ function hideStartupSplash(){
  setTimeout(()=>splash.remove(),420);
 }
 
-async function prepareModelOnStartup(gpuBadge){
+async function prepareModelOnStartup(gpuBadge, opts={}){
+ const background=Boolean(opts.background);
  try{
   if(!await ensureModelStorage()){
-   hideStartupSplash();
+   if(!background)hideStartupSplash();
    return;
   }
   let targetKey=state.settings.model||(engine.hasNvidia?'maleo-turbo':'maleo-small');
@@ -144,19 +145,25 @@ async function prepareModelOnStartup(gpuBadge){
   const targetLabel=choiceIds[targetKey]||'Indonesia Turbo';
   const gpuMode=engine.preferCuda?'Otomatis':'CPU';
 
-  updateSplash(`Memuat ${targetLabel}...`,'Menyiapkan bobot AI ke memori...',null,gpuBadge);
+  if(background){
+   window.__notelyStatus='Menyiapkan model AI…';
+   const note=document.querySelector('.app-strip .preview-note');
+   if(note)note.innerHTML=`<span class="dot"></span>${esc(window.__notelyStatus)}`;
+  }else{
+   updateSplash(`Memuat ${targetLabel}...`,'Menyiapkan bobot AI ke memori...',null,gpuBadge);
+  }
 
   if(engine.preferCuda&&!engine.cudaDownloaded&&engine.hasNvidia){
    try{
-    updateSplash('Menyiapkan pustaka CUDA NVIDIA...','Mengunduh komponen akselerasi GPU resmi...',null,gpuBadge);
+    if(!background)updateSplash('Menyiapkan pustaka CUDA NVIDIA...','Mengunduh komponen akselerasi GPU resmi...',null,gpuBadge);
     const cj=await api('/cuda/prepare',{});
     engine.cudaJob=cj.job;
-    for(let i=0;i<120;i++){
-     await new Promise(r=>setTimeout(r,1000));
+    for(let i=0;i<180;i++){
+     await new Promise(r=>setTimeout(r,500));
      const s=await api('/status?since='+engine.since);
      if(s.jobs?.[cj.job]?.status==='done'){engine.cudaJob='';engine.cudaDownloaded=true;break;}
      if(s.jobs?.[cj.job]?.status==='error'){engine.cudaJob='';break;}
-     if(s.jobs?.[cj.job]?.message){updateSplash('Menyiapkan CUDA NVIDIA...',s.jobs[cj.job].message,null,gpuBadge);}
+     if(!background&&s.jobs?.[cj.job]?.message){updateSplash('Menyiapkan CUDA NVIDIA...',s.jobs[cj.job].message,null,gpuBadge);}
     }
    }catch(e){console.warn('CUDA auto-prep skipped:',e);}
   }
@@ -164,10 +171,14 @@ async function prepareModelOnStartup(gpuBadge){
   const res=await api('/model/prepare',{model:choiceIds[targetKey],gpu:gpuMode});
   engine.currentJob=res.job;
 
+  if(background){
+   return;
+  }
+
   let attempts=0;
-  const maxAttempts=750;
+  const maxAttempts=1200;
   while(attempts<maxAttempts){
-   await new Promise(r=>setTimeout(r,400));
+   await new Promise(r=>setTimeout(r,200));
    attempts++;
    const s=await api('/status?since='+engine.since);
    engine.since=s.latest||engine.since;
@@ -177,18 +188,15 @@ async function prepareModelOnStartup(gpuBadge){
     engine.currentJob='';
     engine.modelReady=true;
     safeStore.set('notelySetupComplete',true);
-    window.__notelyStatus='Model siap · '+(job?.result?.backend||'');
-    updateSplash('Memeriksa pembaruan aplikasi…','Mengecek versi terbaru Notely…',90,gpuBadge);
-    await new Promise(r=>setTimeout(r,320));
+    window.__notelyStatus=job?.result?.backend||'Model siap';
     updateSplash('Siap digunakan',`${targetLabel} aktif di memori`,100,gpuBadge);
-    await new Promise(r=>setTimeout(r,260));
-    hideStartupSplash();
+    setTimeout(hideStartupSplash,140);
     return;
    }
    if(job?.status==='running'){
     attempts=Math.min(attempts,10);
     const msg=job.message||'Memuat model ke memori…';
-    const pct=typeof job.percent==='number'?Math.min(88,Math.max(60,Math.round(60+(job.percent*0.28)))):72;
+    const pct=typeof job.percent==='number'?Math.min(92,Math.max(60,Math.round(60+(job.percent*0.32)))):75;
     updateSplash(`Memuat model AI (${targetLabel})…`,msg,pct,gpuBadge);
    }else if(job?.status==='error'){
     engine.currentJob='';
@@ -216,7 +224,7 @@ async function prepareModelOnStartup(gpuBadge){
   showSplashActions('Waktu tunggu habis. Anda dapat membuka beranda dan menyiapkan model nanti.');
  }catch(err){
   console.warn('Startup model prepare error:',err);
-  showSplashActions('Model belum siap: '+err.message);
+  if(!background)showSplashActions('Model belum siap: '+err.message);
  }
 }
 
@@ -225,15 +233,15 @@ async function startup(){
  if(!native()) {
   updateSplash('Mode Pratinjau','Backend desktop tidak tersedia di peramban web.',100);
   window.__notelyStatus='Mode pratinjau — backend desktop tidak tersedia';
-  setTimeout(hideStartupSplash,600);
+  setTimeout(hideStartupSplash,300);
   render();
   return;
  }
 
- updateSplash('Menghubungkan mesin desktop...','Memulai koneksi backend lokal...',15);
- let data;for(let attempt=0;attempt<30;attempt++){
+ updateSplash('Menghubungkan mesin desktop…','Memulai koneksi backend lokal…',20);
+ let data;for(let attempt=0;attempt<60;attempt++){
   try{data=await native()('bridge_connection');if(data?.url&&data?.token)break;}catch{}
-  await new Promise(r=>setTimeout(r,400));
+  await new Promise(r=>setTimeout(r,80));
  }
  if(!data?.url) {
   window.__notelyStatus='Backend tidak terhubung';
@@ -243,32 +251,33 @@ async function startup(){
  }
  engine.base=data.url;engine.token=data.token;engine.ready=true;
 
- updateSplash('Memeriksa status mesin...','Menunggu server transkripsi lokal siap...',30);
- for(let attempt=0;attempt<50;attempt++){
+ updateSplash('Menyiapkan mesin lokal…','Menghubungkan server transkripsi…',45);
+ for(let attempt=0;attempt<120;attempt++){
   try{await api('/status');break;}catch(e){
-   if(attempt===49){
+   if(attempt===119){
     engine.ready=false;
     window.__notelyStatus='Backend gagal memulai';
     showSplashActions('Backend lokal gagal merespons. Tutup dan buka kembali Notely.');
     render();
     return;
    }
-   await new Promise(r=>setTimeout(r,500));
+   await new Promise(r=>setTimeout(r,120));
   }
  }
  window.__notelyStatus='Mesin lokal terhubung';
 
- updateSplash('Memeriksa preferensi...','Memuat pengaturan model dan folder...',45);
- try{const saved=await api('/preferences',{});state.savedKeys=saved.keys||{};state.apiKey=state.savedKeys[state.settings.provider]||'';state.modelStorage=saved.modelRoot||'';}catch(e){console.warn(e);}
-
- updateSplash('Memeriksa perangkat audio & GPU...','Mendeteksi mikrofon, speaker, dan akselerasi grafis...',60);
- await Promise.allSettled([loadSessions(),findDevices(),detectGpu()]);engine.deviceChecked=true;render();
+ updateSplash('Memuat ruang kerja & perangkat…','Mendeteksi audio, GPU, dan catatan Anda…',75);
+ const loadPrefs=async()=>{
+  try{const saved=await api('/preferences',{});state.savedKeys=saved.keys||{};state.apiKey=state.savedKeys[state.settings.provider]||'';state.modelStorage=saved.modelRoot||'';}catch(e){console.warn(e);}
+ };
+ await Promise.allSettled([loadPrefs(),loadSessions(),findDevices(),detectGpu()]);
+ engine.deviceChecked=true;
+ render();
  const welcomeStart=document.getElementById('wizard-start');if(welcomeStart){welcomeStart.disabled=false;welcomeStart.textContent='Mulai persiapan →';}
  const gpuChoice=document.getElementById('wizard-use-cuda');if(gpuChoice){gpuChoice.disabled=!engine.hasNvidia;gpuChoice.checked=engine.hasNvidia;}
  const gpuNote=document.getElementById('wizard-gpu-note');if(gpuNote)gpuNote.textContent=window.__notelyGpuStatus||'';
 
  const gpuBadge=engine.hasNvidia?`NVIDIA GPU (${engine.gpu?'CUDA Siap':'Terdeteksi'})`:'Mode CPU (Hemat Daya)';
- updateSplash('Menyiapkan model AI transkripsi...','Memuat model ke memori agar siap merekam seketika...',null,gpuBadge);
 
  if(typeof loadLocalCatalog==='function')loadLocalCatalog();
  if(typeof loadTranscriptionSizes==='function')loadTranscriptionSizes();
@@ -279,7 +288,15 @@ async function startup(){
   });
  })();
 
- await prepareModelOnStartup(gpuBadge);
+ const canFastBoot=Boolean(safeStore.get('notelySetupComplete'))&&(!engine.hasNvidia||engine.cudaDownloaded);
+ if(canFastBoot){
+  updateSplash('Siap digunakan','Memuat model AI di latar belakang…',100,gpuBadge);
+  setTimeout(hideStartupSplash,140);
+  prepareModelOnStartup(gpuBadge,{background:true});
+ }else{
+  updateSplash('Menyiapkan model AI transkripsi…','Memuat model ke memori agar siap merekam…',null,gpuBadge);
+  await prepareModelOnStartup(gpuBadge,{background:false});
+ }
 }
 
 async function activateSavedModel(){
@@ -401,10 +418,13 @@ async function poll(){
   if(el)el.textContent=(j.status==='running'?'Menyiapkan model: ':'')+(j.message||'');
   if(j.status==='done'){
    engine.currentJob='';engine.modelReady=true;
+   safeStore.set('notelySetupComplete',true);
    const el=document.getElementById('wizard-status');
    if(el)el.textContent='Model siap · '+(j.result?.backend||'');
    const button=document.getElementById('wizard-finish');if(button){button.disabled=false;button.textContent='Selesai & buka Notely';}
-   window.__notelyStatus='Model siap · '+(j.result?.backend||'');
+   window.__notelyStatus=j.result?.backend||'Model siap';
+   const note=document.querySelector('.app-strip .preview-note');
+   if(note)note.innerHTML=`<span class="dot"></span>${esc(window.__notelyStatus)}`;
   }
   if(j.status==='error'){
    engine.currentJob='';const el=document.getElementById('wizard-status');if(el)el.textContent='Persiapan gagal: '+j.message;

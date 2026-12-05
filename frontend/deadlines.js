@@ -1892,6 +1892,10 @@ function syncActiveExtractedCardFromDom() {
     const idx = Number(el.dataset.idx);
     if (state.extractedPreview[idx]) state.extractedPreview[idx].priority = el.value;
   });
+  modalEl.querySelectorAll('[data-field="description"]').forEach(el => {
+    const idx = Number(el.dataset.idx);
+    if (state.extractedPreview[idx]) state.extractedPreview[idx].description = el.value.trim();
+  });
   modalEl.querySelectorAll('[data-field="reminder-unit"]').forEach(unitEl => {
     const idx = Number(unitEl.dataset.idx);
     const numEl = modalEl.querySelector(`[data-field="reminder-num"][data-idx="${idx}"]`);
@@ -2071,7 +2075,10 @@ function renderAiModal() {
             </div>
           </div>
 
-          ${item.description ? `<p class="extracted-item-desc">${esc(item.description)}</p>` : ''}
+          <div class="extracted-field">
+            <small>CATATAN TAMBAHAN (OPSIONAL)</small>
+            <input type="text" class="textbox small" data-idx="${activeIdx}" data-field="description" value="${esc(item.description || '')}" placeholder="Kosongkan jika tidak perlu catatan tambahan (mis. link Meet, format file)…" autocomplete="off" spellcheck="false">
+          </div>
         </div>
       </div>`;
   }
@@ -2855,6 +2862,9 @@ document.addEventListener('keydown', e => {
 
   // 2. Escape closes active standalone overlays cleanly (top-most first)
   if (e.key === 'Escape') {
+    if (document.querySelector('#modal-root .modal')) {
+      return; // Let ui.js close the top-most confirmation modal first
+    }
     if (document.getElementById('gcal-creds-modal')) {
       e.preventDefault();
       closeGcalCredsModal();

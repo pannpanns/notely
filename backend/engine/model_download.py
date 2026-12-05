@@ -37,7 +37,8 @@ def download(model, progress=None):
     patterns = patterns or PATTERNS
     try:
         folder=Path(snapshot_download(repo, cache_dir=cache, allow_patterns=patterns, local_files_only=True))/subdir
-        if all((folder/name).exists() for name in ['model.bin','config.json','tokenizer.json']):
+        has_vocab = (folder/'tokenizer.json').exists() or any(folder.glob('vocabulary.*'))
+        if (folder/'model.bin').exists() and (folder/'config.json').exists() and has_vocab:
             return str(folder)
     except Exception:
         pass

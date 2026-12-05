@@ -1904,6 +1904,11 @@ html, body {
   background: rgba(11, 20, 16, 0.56) !important;
 }
 
+/* Ensure confirmation/standard modals in #modal-root ALWAYS render above standalone overlays (#cal-details-modal, #gcal-*, etc.) */
+#modal-root > .overlay {
+  z-index: 2200 !important;
+}
+
 /* Crisp in-place modal pop (zero awkward slide-up from bottom) */
 @keyframes modalCleanPop {
   0% { opacity: 0; transform: scale(0.975); }
