@@ -1,3 +1,7 @@
+Pembaruan Notely v1.3.24:
+• Hapus Popup "Mengunduh Model" Palsu Saat Startup: Widget aktivitas unduhan di pojok kanan bawah (`#download-center`) kini hanya muncul jika benar-benar sedang mengunduh file dari internet — tidak lagi muncul setiap kali aplikasi dibuka hanya karena memuat model lokal dari SSD ke memori GPU.
+• Langsung Bisa Dipakai Merekam Tanpa Terblokir: Tombol *Mulai rekam* kini langsung bisa digunakan segera setelah masuk ke Beranda tanpa perlu menunggu atau memicu proses penyiapan model ganda di latar belakang.
+
 Pembaruan Notely v1.3.23:
 • Perbaikan Dialog Konfirmasi Tertutup di Belakang Popup Tanggal: Menaikkan lapisan `z-index` modal konfirmasi (`#modal-root > .overlay`) ke atas popup detail tanggal kalender serta menyusun prioritas tombol `Esc` agar dialog *Konfirmasi Tugas Selesai* dan *Hapus Tugas* selalu tampil di paling depan.
 • Pembersihan Judul & Catatan Ekstraksi AI (Tanpa Prompt Mentah): Mencegah kalimat prompt mentah pengguna (seperti *"saya ada tugas... tolong dibuatkan jadwalnya"* atau *"besok saya ada..."*) masuk ke kolom catatan/deskripsi, memangkas kata sambung gantung seperti *"Dengan"* pada judul, memperbaiki deteksi kategori berbasis batas kata (`"design"` tidak lagi salah dideteksi sebagai `SI`), dan menjadikan catatan tambahan bisa diedit/dikosongkan langsung di pratinjau hasil.

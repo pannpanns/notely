@@ -39,7 +39,7 @@ function showStartupSplash(){
       <div class="splash-brand-copy-wrap">
         <div class="splash-brand-copy">
           <span class="splash-brand-name">Notely</span>
-          <span class="splash-version-tag">v${window.APP_VERSION||'1.3.23'}</span>
+          <span class="splash-version-tag">v${window.APP_VERSION||'1.3.24'}</span>
         </div>
         <div class="splash-brand-sub">Ruang catatan &amp; transkripsi AI lokal</div>
       </div>
@@ -492,7 +492,7 @@ function updateLiveTranscript(m){
 async function startRecording(){
  if(!engine.ready)return alertError('Aplikasi belum siap');
  if(engine.state!=='idle'||state.recordStarting)return toast('Perekaman sebelumnya belum selesai.');
- if(!engine.modelReady){
+ if(!engine.modelReady&&!safeStore.get('notelySetupComplete')&&!engine.currentJob){
   toast('Menyiapkan model AI transkripsi... Mohon tunggu sejenak.');
   try{await activateSavedModel();}catch(e){showWizard();}
   return;
@@ -540,7 +540,7 @@ async function generateRealSummary(){
  await confirmRealSummary();
 }
 async function reprocessAudio(){
- if(!engine.modelReady){
+ if(!engine.modelReady&&!safeStore.get('notelySetupComplete')&&!engine.currentJob){
   toast('Menyiapkan model AI transkripsi... Mohon tunggu sejenak.');
   try{await activateSavedModel();}catch(e){showWizard();}
   return;

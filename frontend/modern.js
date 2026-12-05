@@ -36,6 +36,10 @@ function beginDownload(id,model){transfers.set(id,{kind:'ollama',status:'running
 function updateDownloadCenter(jobs){
  for(const [id,j] of Object.entries(jobs)){
   if(!['ollama','model','cuda'].includes(j.kind)||dismissedTransfers.has(id))continue;
+  // For transcription 'model' jobs, only show the download center when an actual network download is occurring,
+  // never when merely loading an already-cached local model from SSD into GPU/CPU memory.
+  const isLocalWarmupOnly=j.kind==='model'&&!transfers.has(id)&&!(j.progress&&(Number(j.progress.totalBytes)>0||Number(j.progress.downloadedBytes)>0));
+  if(isLocalWarmupOnly)continue;
   if(j.status!=='running'&&transfers.has(id)&&!transferExpiry.has(id)){
    transferExpiry.set(id,setTimeout(()=>{transfers.delete(id);dismissedTransfers.add(id);transferExpiry.delete(id);renderDownloads();},j.status==='error'?12000:5000));
   }

@@ -255,7 +255,7 @@ class Service:
         if self.state!='idle':raise ValueError('Hentikan dan selesaikan rekaman terlebih dahulu.')
         return self.job('model',lambda progress:self._prep_model(choice,gpu,progress))
     def _prep_model(self,choice,gpu,progress):
-        progress('Mengunduh (jika perlu) dan menguji model...')
+        progress('Memuat model dari penyimpanan lokal…')
         model,backend,warning=self.transcriber.get(choice,gpu,progress)
         self.backend=backend
         return {'backend':backend,'warning':warning}
