@@ -39,7 +39,7 @@ function showStartupSplash(){
       <div class="splash-brand-copy-wrap">
         <div class="splash-brand-copy">
           <span class="splash-brand-name">Notely</span>
-          <span class="splash-version-tag">v${window.APP_VERSION||'1.3.25'}</span>
+          <span class="splash-version-tag">v${window.APP_VERSION||'1.3.26'}</span>
         </div>
         <div class="splash-brand-sub">Ruang catatan &amp; transkripsi AI lokal</div>
       </div>
@@ -389,6 +389,10 @@ async function poll(){
  if(engine.ollamaJob&&s.jobs?.[engine.ollamaJob]?.status==='done'){
   engine.ollamaJob='';if(typeof loadLocalCatalog==='function')loadLocalCatalog();toast('Model lokal Ollama berhasil diunduh.');
  }
+ if(engine.ollamaJob&&s.jobs?.[engine.ollamaJob]?.status==='cancelled'){
+  engine.ollamaJob='';if(typeof loadLocalCatalog==='function')loadLocalCatalog();toast('Unduhan model AI dibatalkan dan file sementara dihapus.');
+  if(state.page==='settings'&&state.tab==='summary')refreshPage();
+ }
  if(engine.ollamaJob&&s.jobs?.[engine.ollamaJob]?.status==='error'){
   const err=s.jobs[engine.ollamaJob].message;engine.ollamaJob='';alertError('Ollama: '+err);
   if(state.page==='settings'&&state.tab==='summary')refreshPage();
@@ -419,6 +423,10 @@ async function poll(){
    engine.transcriptionDownloadJob='';
    if(typeof loadTranscriptionSizes==='function')loadTranscriptionSizes(true);
    toast('Model transkripsi berhasil diunduh.');
+  }else if(tj.status==='cancelled'){
+   engine.transcriptionDownloadJob='';
+   if(typeof loadTranscriptionSizes==='function')loadTranscriptionSizes(true);
+   toast('Unduhan dibatalkan dan file sementara dihapus.');
   }else if(tj.status==='error'){
    const err=tj.message||'Unduhan gagal.';engine.transcriptionDownloadJob='';
    alertError('Model transkripsi: '+err);
@@ -429,7 +437,7 @@ async function poll(){
   const j=s.jobs[engine.currentJob];const el=document.getElementById('wizard-status');
   if(el)el.textContent=(j.status==='running'?'Menyiapkan model: ':'')+(j.message||'');
   if(j.status==='done'){
-   engine.currentJob='';engine.modelReady=true;
+   engine.currentJob='';engine.modelReady=true;state.previousTranscriptionModel='';
    safeStore.set('notelySetupComplete',true);
    const el=document.getElementById('wizard-status');
    if(el)el.textContent='Model siap · '+(j.result?.backend||'');
@@ -441,6 +449,19 @@ async function poll(){
    if(!document.getElementById('setup-wizard')&&state.page==='settings'&&state.tab==='transcription'){
     const activeM=models.find(x=>x.id===state.settings.model);
     toast((activeM?activeM.name:'Model transkripsi')+' siap digunakan.');
+   }
+  }
+  if(j.status==='cancelled'){
+   engine.currentJob='';
+   if(state.previousTranscriptionModel){
+    state.settings.model=state.previousTranscriptionModel;
+    state.previousTranscriptionModel='';
+    persistSettings();
+   }
+   if(typeof loadTranscriptionSizes==='function')loadTranscriptionSizes(true);
+   if(!document.getElementById('setup-wizard')){
+    toast('Unduhan dibatalkan dan file sementara dihapus.');
+    if(state.page==='settings'&&state.tab==='transcription')refreshPage();
    }
   }
   if(j.status==='error'){
@@ -570,11 +591,48 @@ async function reprocessAudio(){
  try{const j=await api('/reprocess',{session:m.id,model:choiceIds[state.settings.model],gpu:engine.preferCuda?'Otomatis':'CPU'});engine.transcribeJob=j.job;toast('Memproses audio dengan model yang dipilih…');}
  catch(e){alertError(e);}
 }
+function promptSelectTranscriptionModel(id){
+ const m=models.find(x=>x.id===id);
+ if(!m||!choiceIds[id])return;
+ if(engine.state!=='idle')return toast('Hentikan dan selesaikan rekaman terlebih dahulu.');
+ if(engine.currentJob||engine.transcriptionDownloadJob)return toast('Tunggu proses model transkripsi yang sedang berjalan selesai.');
+ if(state.settings.model===id&&m.installed)return toast(m.name+' sudah menjadi model aktif.');
+ state.pendingTranscriptionModel=id;
+ if(!m.installed){
+  return modal('Ganti & unduh model transkripsi?',
+   `Yakin ingin mengganti ke <strong>${esc(m.name)}</strong>?<br><br>Model ini belum terpasang di komputer Anda sehingga Notely perlu mengunduh sekitar <strong>${esc(m.size)}</strong>. Anda dapat membatalkan unduhan kapan saja jika ingin menghemat kuota.`,
+   [['Batal','close-modal',''],['Ya, ganti & unduh','confirm-choose-model','accent']]);
+ }
+ return modal('Ganti model transkripsi?',
+  `Model <strong>${esc(m.name)}</strong> sudah terpasang di komputer Anda (tidak perlu mengunduh ulang). Yakin ingin mengganti model transkripsi aktif sekarang?`,
+  [['Batal','close-modal',''],['Ya, ganti model','confirm-choose-model','accent']]);
+}
+function promptDownloadTranscriptionModel(id){
+ const m=models.find(x=>x.id===id);
+ if(!m||!choiceIds[id])return;
+ if(engine.currentJob||engine.transcriptionDownloadJob)return toast('Satu proses model transkripsi sedang berjalan.');
+ state.pendingDownloadTranscription=id;
+ return modal('Unduh model transkripsi?',
+  `Yakin ingin mengunduh <strong>${esc(m.name)}</strong> (sekitar <strong>${esc(m.size)}</strong>) ke penyimpanan lokal? Anda dapat membatalkan kapan saja dan file sementara akan langsung dihapus.`,
+  [['Batal','close-modal',''],['Ya, unduh','confirm-download-transcription','accent']]);
+}
+async function cancelActiveDownload(jobId){
+ try{
+  const res=await api('/download/cancel',{job:jobId||''});
+  if(res.cancelled){
+   toast('Membatalkan unduhan & menghapus file sementara…');
+  }else{
+   toast('Tidak ada unduhan aktif yang dapat dibatalkan.');
+  }
+ }catch(e){alertError('Gagal membatalkan unduhan: '+e.message);}
+}
 async function selectTranscriptionModel(id){
  const m=models.find(x=>x.id===id);
  if(!m||!choiceIds[id])return;
  if(engine.state!=='idle')return toast('Hentikan dan selesaikan rekaman terlebih dahulu.');
  if(engine.currentJob||engine.transcriptionDownloadJob)return toast('Tunggu proses model transkripsi yang sedang berjalan selesai.');
+ const prevModel=state.settings.model;
+ state.previousTranscriptionModel=prevModel!==id?prevModel:'';
  state.settings.model=id;persistSettings();engine.modelReady=false;
  if(state.page==='settings'&&state.tab==='transcription')refreshPage();
  if(!engine.ready)return toast('Pilihan model disimpan.');
@@ -585,7 +643,11 @@ async function selectTranscriptionModel(id){
   engine.currentJob=res.job;
   if(!m.installed&&typeof beginTranscriptionDownload==='function')beginTranscriptionDownload(res.job,id);
   toast(m.installed?`Beralih ke ${m.name}…`:`Mengunduh dan menyiapkan ${m.name}…`);
- }catch(e){alertError('Gagal mengganti model: '+e.message);if(state.page==='settings'&&state.tab==='transcription')refreshPage();}
+ }catch(e){
+  if(state.previousTranscriptionModel){state.settings.model=state.previousTranscriptionModel;state.previousTranscriptionModel='';persistSettings();}
+  alertError('Gagal mengganti model: '+e.message);
+  if(state.page==='settings'&&state.tab==='transcription')refreshPage();
+ }
 }
 async function downloadTranscriptionModel(id){
  const m=models.find(x=>x.id===id);
@@ -697,7 +759,9 @@ handleClick=function(action,id){
    toast('Model transkripsi dihapus.');
   }).catch(alertError);
  }
- if(action==='download-transcription')return downloadTranscriptionModel(id);
+ if(action==='download-transcription')return promptDownloadTranscriptionModel(id);
+ if(action==='confirm-download-transcription'){closeModal();return downloadTranscriptionModel(state.pendingDownloadTranscription);}
+ if(action==='confirm-choose-model'){closeModal();return selectTranscriptionModel(state.pendingTranscriptionModel);}
  if(action==='ai-connection')return refreshProviderModels();
  if(action==='download-ollama-model')return downloadOllama();
  if(action==='ollama-gpu-test')return testOllamaGpu();
@@ -706,7 +770,7 @@ handleClick=function(action,id){
  if(action==='import-audio')return showAudioImport();
  if(action==='desktop-only')return native()('open_storage').catch(alertError);
  if(action==='recording-info')return native()('open_storage').catch(alertError);
- if(action==='choose-model')return selectTranscriptionModel(id);
+ if(action==='choose-model')return promptSelectTranscriptionModel(id);
  if(action==='about')return modal('Tentang Notely Desktop','Notely adalah aplikasi transkripsi dan ringkasan rekaman lokal. Pilih model saat penyiapan awal. Pastikan Anda memiliki izin perekaman dari pihak yang relevan.',[['Tutup','close-modal','']]);
  if(action==='quick-menu')return showWizard();
  return prototypeClick(action,id);

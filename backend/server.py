@@ -211,16 +211,16 @@ class Service:
             ok=self.recording.finish_now()
         if not ok:raise ValueError('Tunggu hingga audio selesai ditutup.')
         return {'message':'Menyimpan transkrip parsial; audio asli dipertahankan.'}
-    def job(self,kind,fn):
+    def job(self,kind,fn,meta=None):
         jid=secrets.token_hex(7)
         if len(self.jobs)>80:
             for k in [k for k,j in self.jobs.items() if j['status']!='running'][:20]: self.jobs.pop(k,None)
         cancel_event=threading.Event()
-        self.jobs[jid]={'kind':kind,'status':'running','message':'Memulai...','_cancel':cancel_event}
+        self.jobs[jid]={'kind':kind,'status':'running','message':'Memulai...','_cancel':cancel_event,'_meta':dict(meta or {})}
         def run():
             def update(x):
                 if cancel_event.is_set():
-                    raise RuntimeError('Ringkasan dibatalkan oleh pengguna.')
+                    raise RuntimeError('Unduhan dibatalkan oleh pengguna.' if kind in ('model','ollama') else 'Ringkasan dibatalkan oleh pengguna.')
                 with self.lock:
                     if isinstance(x, dict):
                         self.jobs[jid].update(message=str(x.get('message', 'Mengunduh...'))[:180], progress=x)
@@ -230,12 +230,14 @@ class Service:
                 if kind=='summary':
                     from providers import set_cancel_event
                     set_cancel_event(cancel_event)
-                result=fn(update)
+                import inspect
+                params=len(inspect.signature(fn).parameters)
+                result=fn(update,cancel_event) if params>=2 else fn(update)
                 self.jobs[jid].update(status='done',message='Selesai',result=result,progress=None)
             except Exception as e:
                 msg=str(e)[:300]
                 if cancel_event.is_set():
-                    self.jobs[jid].update(status='cancelled',message='Dibatalkan oleh pengguna.',progress=None)
+                    self.jobs[jid].update(status='cancelled',message='Unduhan dibatalkan dan file sementara dihapus.' if kind in ('model','ollama') else 'Dibatalkan oleh pengguna.',progress=None)
                 else:
                     self.jobs[jid].update(status='error',message=msg)
             finally:
@@ -244,6 +246,40 @@ class Service:
                     set_cancel_event(None)
         threading.Thread(target=run,daemon=True).start()
         return {'job':jid}
+    def cancel_download(self,job_id=''):
+        target_id=None
+        target_kind=None
+        target_meta={}
+        with self.lock:
+            for jid,j in list(self.jobs.items()):
+                if j['kind'] not in ('model','ollama') or j['status']!='running':
+                    continue
+                if job_id and jid!=job_id:
+                    continue
+                if '_cancel' in j:
+                    j['_cancel'].set()
+                j['message']='Membatalkan unduhan & menghapus file sementara…'
+                target_id=jid
+                target_kind=j['kind']
+                target_meta=dict(j.get('_meta') or {})
+                break
+        if not target_id:
+            return {'cancelled':False}
+        def deferred_cleanup():
+            time.sleep(1.2)
+            if target_kind=='model' and target_meta.get('choice'):
+                from engine.model_runtime import MODEL_IDS
+                from engine.model_download import is_installed, delete_cached_model
+                mid=MODEL_IDS.get(target_meta['choice'])
+                if mid and not is_installed(mid):
+                    try:delete_cached_model(mid)
+                    except Exception:pass
+            elif target_kind=='ollama' and target_meta.get('model'):
+                from local_models import cleanup_partial_ollama
+                try:cleanup_partial_ollama(target_meta['model'])
+                except Exception:pass
+        threading.Thread(target=deferred_cleanup,daemon=True).start()
+        return {'cancelled':True,'job':target_id,'kind':target_kind}
     def cancel_summary(self):
         with self.lock:
             for jid,j in self.jobs.items():
@@ -253,15 +289,15 @@ class Service:
         return {'cancelled':False}
     def transcribe_model(self,choice,gpu):
         if self.state!='idle':raise ValueError('Hentikan dan selesaikan rekaman terlebih dahulu.')
-        return self.job('model',lambda progress:self._prep_model(choice,gpu,progress))
-    def _prep_model(self,choice,gpu,progress):
+        return self.job('model',lambda progress,cancel_event:self._prep_model(choice,gpu,progress,cancel_event),meta={'choice':choice})
+    def _prep_model(self,choice,gpu,progress,cancel_event=None):
         def tagged(value):
             if isinstance(value,dict):
                 progress({**value,'choice':choice})
             else:
                 progress({'message':str(value),'choice':choice})
         tagged('Memuat model dari penyimpanan lokal…')
-        model,backend,warning=self.transcriber.get(choice,gpu,tagged)
+        model,backend,warning=self.transcriber.get(choice,gpu,tagged,cancel_event=cancel_event)
         self.backend=backend
         return {'backend':backend,'warning':warning,'choice':choice}
     def transcription_catalog(self):
@@ -283,15 +319,15 @@ class Service:
         with self.lock:
             if any(j['kind']=='model' and j['status']=='running' for j in self.jobs.values()):
                 raise ValueError('Tunggu proses model transkripsi yang sedang berjalan selesai.')
-            def work(update):
+            def work(update,cancel_event):
                 def progress(value):
                     if isinstance(value,dict):
                         update({**value,'choice':choice})
                     else:
                         update({'message':str(value),'choice':choice})
-                folder=download_whisper(MODEL_IDS[choice],progress)
+                folder=download_whisper(MODEL_IDS[choice],progress,cancel_event=cancel_event)
                 return {'choice':choice,'folder':folder,'downloaded':True}
-            return self.job('model',work)
+            return self.job('model',work,meta={'choice':choice})
     def delete_transcription_model(self,choice):
         from engine.model_runtime import MODEL_IDS
         from engine.model_download import delete_cached_model
@@ -582,6 +618,8 @@ class Handler(BaseHTTPRequestHandler):
                 out=svc.download_transcription_model(str(args.get('model','')))
             elif path=='/transcription/delete':
                 out=svc.delete_transcription_model(str(args.get('model','')))
+            elif path=='/download/cancel':
+                out=svc.cancel_download(str(args.get('job','')))
             elif path=='/ollama/gpu-test':
                 if svc.state!='idle':raise ValueError('Selesaikan rekaman sebelum menjalankan tes GPU Ollama.')
                 out=managed_ollama.test_gpu(str(args.get('model','')))
@@ -599,12 +637,12 @@ class Handler(BaseHTTPRequestHandler):
                 with svc.lock:
                     active=next((k for k,v in svc.jobs.items() if v['kind']=='ollama' and v['status']=='running'),None)
                     if active:raise ValueError('Tunggu unduhan model yang sedang berjalan selesai.')
-                    def pull(update):
+                    def pull(update,cancel_event):
                         def progress(value):
                             update({**(value if isinstance(value,dict) else {'message':str(value)}),'model':name})
                         managed_ollama.ensure(progress, install=True)
-                        return pull_model(name,progress)
-                    out=svc.job('ollama',pull)
+                        return pull_model(name,progress,cancel_event=cancel_event)
+                    out=svc.job('ollama',pull,meta={'model':name})
             elif path=='/folders/delete':out=svc.delete_folder(args.get('id',''))
             elif path=='/folders/create':out=svc.folders.create(args.get('name',''))
             elif path=='/folders/rename':out=svc.folders.rename(args.get('id',''),args.get('name',''))

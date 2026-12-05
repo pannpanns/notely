@@ -59,9 +59,9 @@ def runtime_report():
             + dll_report() + '\nDeteksi GPU belum membuktikan CUDA siap. Inferensi model akan mengujinya.')
 
 
-def _model_folder(model_choice, progress=None):
+def _model_folder(model_choice, progress=None, cancel_event=None):
     from model_download import download
-    return download(MODEL_IDS.get(model_choice, model_choice), progress)
+    return download(MODEL_IDS.get(model_choice, model_choice), progress, cancel_event=cancel_event)
 
 
 def transcribe_options(language: str | None, *, preview=False):
@@ -90,7 +90,7 @@ class ModelManager:
         self.identity = None
         self.backend = None
 
-    def get(self, choice, gpu_choice='Otomatis', progress=None):
+    def get(self, choice, gpu_choice='Otomatis', progress=None, cancel_event=None):
         """Returns (model, description, optional_warning). Auto only falls back visibly.
 
         For explicit 'CUDA', errors are raised rather than silently using CPU.
@@ -119,7 +119,7 @@ class ModelManager:
                 warning = (warning or 'Tidak ada CUDA.') + ' Menggunakan model Indonesia Small di CPU.'
             model_path = _model_folder('Indonesia Small (terlatih)' if
                                        choice == 'Indonesia Turbo (terlatih, GPU)' and selected == 'cpu'
-                                       else choice, progress)
+                                       else choice, progress, cancel_event=cancel_event)
             def load_and_check(device):
                 mode = 'int8_float16' if device == 'cuda' else 'int8'
                 # Bound native inference parallelism. The default CTranslate2
@@ -137,7 +137,7 @@ class ModelManager:
                 warning = f'CUDA gagal saat uji inferensi ({exc}). CPU digunakan; periksa CUDA/cuDNN.'
                 selected = 'cpu'
                 if choice == 'Indonesia Turbo (terlatih, GPU)':
-                    model_path = _model_folder('Indonesia Small (terlatih)', progress)
+                    model_path = _model_folder('Indonesia Small (terlatih)', progress, cancel_event=cancel_event)
                     warning += ' Model diganti Indonesia Small.'
                 instance, precision = load_and_check('cpu')
             self.model = instance

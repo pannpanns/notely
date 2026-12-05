@@ -40,9 +40,21 @@ function beginTranscriptionDownload(id,modelId){
  downloadsOpen=true;renderDownloads();
  if(state.page==='settings'&&state.tab==='transcription')refreshPage();
 }
-function isTranscriptionDownloading(m){
+function activeTranscriptionDownloadId(m){
  const choice=typeof choiceIds!=='undefined'?choiceIds[m.id]:'';
- return [...transfers.values()].some(j=>j.status==='running'&&j.kind==='model'&&(j.progress?.modelId===m.id||j.progress?.choice===choice||j.progress?.model===m.name));
+ for(const [id,j] of transfers.entries()){
+  if(j.status==='running'&&j.kind==='model'&&(j.progress?.modelId===m.id||j.progress?.choice===choice||j.progress?.model===m.name))return id;
+ }
+ return '';
+}
+function isTranscriptionDownloading(m){
+ return Boolean(activeTranscriptionDownloadId(m));
+}
+function activeOllamaDownloadId(m){
+ for(const [id,j] of transfers.entries()){
+  if(j.status==='running'&&j.kind==='ollama'&&j.progress?.model===m.id)return id;
+ }
+ return '';
 }
 function friendlyTransferTitle(j){
  const p=j.progress||{};
@@ -80,7 +92,7 @@ function renderDownloads(){
  const active=entries.filter(([,j])=>j.status==='running').length;
  el.innerHTML=`<button class="download-heading" data-action="toggle-downloads" aria-expanded="${downloadsOpen}">${icon('download')}<strong>${active?`${active} proses berjalan`:'Aktivitas selesai'}</strong>${icon('chevron')}</button>${downloadsOpen?`<div class="download-items">${entries.map(([id,j])=>{
  const p=j.progress||{};const fresh=Date.now()/1000-(p.sampledAt||0)<5;const speed=fresh?p.bytesPerSecond:0;
- return `<div class="transfer"><div class="space-between"><strong>${esc(friendlyTransferTitle(j))}</strong>${j.status!=='running'?`<button class="dismiss" data-action="dismiss-transfer" data-id="${id}" aria-label="Tutup aktivitas">×</button>`:''}</div><span class="transfer-status ${j.status==='error'?'error-text':''}">${esc(j.status==='done'?'Siap digunakan':j.message)}</span>${j.status==='running'?`<progress ${Number.isFinite(p.percent)?`value="${p.percent}"`:''} max="100" aria-label="Progres unduhan"></progress><div class="transfer-metrics"><span>${p.totalBytes?`${bytes(p.downloadedBytes||0)} / ${bytes(p.totalBytes)}`:'Menyiapkan komponen…'}</span><strong>${Number.isFinite(p.percent)?Math.floor(p.percent)+'%':''}</strong></div>${p.totalBytes?`<div class="transfer-metrics"><span>${speed?bytes(speed)+'/s':'Menunggu data kecepatan'}</span><span>${speed&&p.etaSeconds?`≈ ${Math.ceil(p.etaSeconds/60)} menit`:''}</span></div>`:''}`:''}${j.status==='error'&&j.kind==='ollama'?`<button class="button small" data-action="retry-transfer" data-id="${esc(p.model||'')}">Coba lagi</button>`:''}</div>`;
+ return `<div class="transfer"><div class="space-between"><strong>${esc(friendlyTransferTitle(j))}</strong>${j.status!=='running'?`<button class="dismiss" data-action="dismiss-transfer" data-id="${id}" aria-label="Tutup aktivitas">×</button>`:''}</div><span class="transfer-status ${j.status==='error'?'error-text':''}">${esc(j.status==='done'?'Siap digunakan':j.status==='cancelled'?'Unduhan dibatalkan · file sementara dihapus':j.message)}</span>${j.status==='running'?`<progress ${Number.isFinite(p.percent)?`value="${p.percent}"`:''} max="100" aria-label="Progres unduhan"></progress><div class="transfer-metrics"><span>${p.totalBytes?`${bytes(p.downloadedBytes||0)} / ${bytes(p.totalBytes)}`:'Menyiapkan komponen…'}</span><strong>${Number.isFinite(p.percent)?Math.floor(p.percent)+'%':''}</strong></div>${p.totalBytes?`<div class="transfer-metrics"><span>${speed?bytes(speed)+'/s':'Menunggu data kecepatan'}</span><span>${speed&&p.etaSeconds?`≈ ${Math.ceil(p.etaSeconds/60)} menit`:''}</span></div>`:''}${['model','ollama'].includes(j.kind)?`<button class="button small danger transfer-cancel-btn" data-action="cancel-download" data-id="${esc(id)}">${icon('stop')} Batalkan &amp; hapus</button>`:''}`:''}${j.status==='error'&&j.kind==='ollama'?`<button class="button small" data-action="retry-transfer" data-id="${esc(p.model||'')}">Coba lagi</button>`:''}</div>`;
  }).join('')}</div>`:''}`;
 }
 const baseHomePage=homePage;
@@ -216,7 +228,8 @@ summaryTab=function(){
 };
 function localModelCard(m){
  const chosen=state.settings.summaryModel===m.id;
- const downloading=[...transfers.values()].some(j=>j.status==='running'&&j.progress?.model===m.id);
+ const dlJobId=activeOllamaDownloadId(m);
+ const downloading=Boolean(dlJobId);
  const catLabel=m.category==='flagship'?'Paling Cerdas':m.category==='balanced'?'Seimbang':m.category==='light'?'Ringan':'Lokal';
  const catClass=m.category==='flagship'?'cat-flagship':m.category==='balanced'?'cat-balanced':'cat-light';
  return `<article class="local-model ${chosen?'chosen':''}">
@@ -240,7 +253,7 @@ function localModelCard(m){
   <div class="local-model-actions">
    <button class="button ${chosen?'selected':'accent'}" data-action="select-local" data-id="${esc(m.id)}">${chosen?icon('check')+' Dipilih':'Pilih model'}</button>
    ${m.installed?`<button class="button" data-action="delete-local" data-id="${esc(m.id)}">${icon('trash')} Hapus</button>`:''}
-   ${!m.installed?`<button class="button" data-action="pull-local" data-id="${esc(m.id)}" ${engine.ollamaJob?'disabled':''}>${icon('download')} ${downloading?'Mengunduh':'Unduh'}</button>`:''}
+   ${!m.installed?(downloading?`<button class="button danger" data-action="cancel-download" data-id="${esc(dlJobId)}">${icon('stop')} Batalkan</button>`:`<button class="button" data-action="pull-local" data-id="${esc(m.id)}" ${engine.ollamaJob?'disabled':''}>${icon('download')} Unduh</button>`):''}
   </div>
  </article>`;
 }
@@ -261,7 +274,20 @@ handleClick=function(action,id){
  if(action==='refresh-local')return loadLocalCatalog();
  if(action==='toggle-downloads'){downloadsOpen=!downloadsOpen;return renderDownloads();}
  if(action==='dismiss-transfer'){transfers.delete(id);dismissedTransfers.add(id);clearTimeout(transferExpiry.get(id));transferExpiry.delete(id);return renderDownloads();}
- if(['select-local','pull-local','retry-transfer'].includes(action)){
+ if(action==='cancel-download'){if(typeof cancelActiveDownload==='function')return cancelActiveDownload(id);return;}
+ if(action==='pull-local'){
+  id=id||state.settings.summaryModel;
+  const m=(localCatalog.models||[]).find(x=>x.id===id);
+  state.pendingPullLocal=id;
+  return modal('Unduh model AI lokal?',`Notely akan mengunduh <strong>${esc(m?.name||id)}</strong> (sekitar <strong>${esc(m?sizeLabel(m):'')}</strong>) ke penyimpanan lokal. Anda bisa membatalkan kapan saja jika ingin menghemat kuota.`,[['Batal','close-modal',''],['Ya, unduh','confirm-pull-local','accent']]);
+ }
+ if(action==='confirm-pull-local'){
+  closeModal();
+  const target=state.pendingPullLocal||state.settings.summaryModel;
+  state.settings.provider='ollama';state.settings.summaryModel=target;persistSettings();refreshPage();
+  return downloadOllama();
+ }
+ if(['select-local','retry-transfer'].includes(action)){
   id=id||state.settings.summaryModel;
   state.settings.provider='ollama';state.settings.summaryModel=id;persistSettings();refreshPage();
   if(action!=='select-local')return downloadOllama();return;
@@ -302,7 +328,8 @@ async function loadTranscriptionSizes(force=false){
 }
 function transcriptionModelCard(m){
  const chosen=state.settings.model===m.id;
- const downloading=isTranscriptionDownloading(m);
+ const dlJobId=activeTranscriptionDownloadId(m);
+ const downloading=Boolean(dlJobId);
  const busy=Boolean(engine.currentJob||engine.transcriptionDownloadJob);
  const catClass=m.category==='multi-pro'?'cat-flagship':m.category==='multi-light'?'cat-balanced':'cat-light';
  const catLabel=m.catLabel||(m.group==='id'?'Khusus Indonesia':'Multibahasa');
@@ -325,8 +352,8 @@ function transcriptionModelCard(m){
    <div class="spec-box"><span class="spec-label">PERANGKAT</span><strong class="spec-val spec-vram">${esc(m.hwRec||'CPU / GPU')}</strong></div>
   </div>
   <div class="local-model-actions">
-   <button class="button ${chosen?'selected':'accent'}" data-action="choose-model" data-id="${esc(m.id)}" ${busy&&downloading?'disabled':''}>${chosen?icon('check')+' Dipilih':'Pilih model'}</button>
-   ${m.installed?`<button class="button" data-action="delete-transcription" data-id="${esc(m.id)}" ${busy?'disabled':''}>${icon('trash')} Hapus</button>`:`<button class="button" data-action="download-transcription" data-id="${esc(m.id)}" ${busy?'disabled':''}>${icon('download')} ${downloading?'Mengunduh…':'Unduh'}</button>`}
+   <button class="button ${chosen?'selected':'accent'}" data-action="choose-model" data-id="${esc(m.id)}" ${busy?'disabled':''}>${chosen?icon('check')+' Dipilih':'Pilih model'}</button>
+   ${m.installed?`<button class="button" data-action="delete-transcription" data-id="${esc(m.id)}" ${busy?'disabled':''}>${icon('trash')} Hapus</button>`:(downloading?`<button class="button danger" data-action="cancel-download" data-id="${esc(dlJobId)}">${icon('stop')} Batalkan</button>`:`<button class="button" data-action="download-transcription" data-id="${esc(m.id)}" ${busy?'disabled':''}>${icon('download')} Unduh</button>`)}
   </div>
  </article>`;
 }

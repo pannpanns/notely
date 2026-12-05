@@ -110,9 +110,32 @@ class DownloadProgress:
                 'etaSeconds': max(0, total-completed) / self.speed if self.speed else None}
 
 
-def pull_model(model, update):
+def cleanup_partial_ollama(model):
+    import os
+    from pathlib import Path
+    try:
+        delete_model(model)
+    except Exception:
+        pass
+    root = os.environ.get('NOTELY_MODEL_ROOT')
+    if not root:
+        return
+    blobs = Path(root) / 'ollama' / 'blobs'
+    if not blobs.is_dir():
+        return
+    for item in blobs.glob('*-partial*'):
+        try:
+            if item.is_file() and not item.is_symlink():
+                item.unlink(missing_ok=True)
+        except OSError:
+            pass
+
+
+def pull_model(model, update, cancel_event=None):
     if model not in {x['id'] for x in CATALOG}:
         raise ValueError('Pilih model dari katalog unduhan lokal.')
+    if cancel_event and cancel_event.is_set():
+        raise RuntimeError('Unduhan dibatalkan oleh pengguna.')
     try:
         layers = manifest(model)
     except Exception:
@@ -124,6 +147,10 @@ def pull_model(model, update):
     try:
         with urllib.request.urlopen(req, timeout=3600) as response:
             for line in response:
+                if cancel_event and cancel_event.is_set():
+                    response.close()
+                    cleanup_partial_ollama(model)
+                    raise RuntimeError('Unduhan dibatalkan oleh pengguna.')
                 if not line.strip():
                     continue
                 event = json.loads(line)
@@ -136,7 +163,17 @@ def pull_model(model, update):
         if code==404:raise RuntimeError('Model tidak tersedia pada registry Ollama. Pilih model lain dari katalog.') from None
         raise RuntimeError(f'Ollama gagal mengunduh model (HTTP {code}). Periksa versi Ollama, koneksi dan ruang disk.') from None
     except (urllib.error.URLError, TimeoutError) as exc:
+        if cancel_event and cancel_event.is_set():
+            cleanup_partial_ollama(model)
+            raise RuntimeError('Unduhan dibatalkan oleh pengguna.') from None
         raise RuntimeError('Unduhan terputus atau Ollama belum berjalan. Periksa koneksi dan coba lagi; Ollama dapat menggunakan data parsial.') from exc
+    except Exception:
+        if cancel_event and cancel_event.is_set():
+            cleanup_partial_ollama(model)
+        raise
+    if cancel_event and cancel_event.is_set():
+        cleanup_partial_ollama(model)
+        raise RuntimeError('Unduhan dibatalkan oleh pengguna.')
     if not success:
         raise RuntimeError('Aliran unduhan terputus sebelum model selesai diverifikasi. Coba unduh kembali.')
     return {'model': model}
