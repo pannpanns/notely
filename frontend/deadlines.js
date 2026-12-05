@@ -684,6 +684,7 @@ async function startGcalAuth() {
             state.gcalConnecting = false;
             state.gcalStatus = st;
             safeStore.set('notelyGcalStatus', state.gcalStatus);
+            syncGcalStripIndicator();
             startGcalBackgroundPolling();
             api('/gcalendar/pull', {}).then(res => {
               if (res && (res.imported > 0 || res.updated > 0)) {
@@ -710,6 +711,7 @@ async function startGcalAuth() {
       };
       state.gcalConnecting = false;
       safeStore.set('notelyGcalStatus', state.gcalStatus);
+      syncGcalStripIndicator();
       renderGcalModal();
       refreshPage();
       toast('✓ Akun Google resmi tersambung (Mode Simulasi)!');
@@ -732,6 +734,7 @@ async function disconnectGcal() {
     state.gcalStatus.mode = 'direct';
     state.gcalMenuOpen = false;
     safeStore.set('notelyGcalStatus', state.gcalStatus);
+    syncGcalStripIndicator();
     toast('Google Calendar berhasil diputuskan.');
     refreshPage();
   } catch (err) {
@@ -751,6 +754,7 @@ async function updateGcalConfig(updates) {
       state.gcalStatus = { ...state.gcalStatus, ...updates };
     }
     safeStore.set('notelyGcalStatus', state.gcalStatus);
+    syncGcalStripIndicator();
     refreshPage();
   } catch (err) {
     alertError(err);
@@ -1236,6 +1240,7 @@ function deadlinesPage() {
   const countActive = all.filter(d => d.status !== 'completed').length;
   const countUrgent = all.filter(d => d.status !== 'completed' && getDeadlineStatus(d.deadline, d.time, d.status).urgent).length;
   const isGcalConnected = !!state.gcalStatus.connected;
+  syncGcalStripIndicator();
   const isWebMode = state.gcalStatus.preferredMode === 'web';
   // Privacy setting: User can hide/show the status indicator in settings
   const showIndicator = state.settings.showGcalIndicator !== false;
@@ -1796,8 +1801,15 @@ function addAiImageFiles(fileList, sourceLabel = '') {
       loaded++;
       if (loaded === toRead.length) {
         renderAiModal();
+        const dz = document.getElementById('ai-screenshot-dropzone');
+        if (dz) {
+          dz.classList.add('drop-success');
+          setTimeout(() => dz.classList.remove('drop-success'), 550);
+        }
         if (sourceLabel === 'paste') {
           toast(`Gambar ke-${state.deadlineAiImages.length} berhasil ditempel. Klik gambar untuk memperbesar.`);
+        } else if (sourceLabel === 'drop') {
+          toast(`✓ ${toRead.length} gambar berhasil dilampirkan.`);
         } else if (toRead.length > 1) {
           toast(`${toRead.length} gambar berhasil dilampirkan.`);
         }
@@ -2724,30 +2736,72 @@ document.addEventListener('change', e => {
   }
 });
 
-// Drag & drop support for screenshot dropzone (supports multiple files)
-document.addEventListener('dragover', e => {
-  const dropzone = e.target.closest('#ai-screenshot-dropzone');
+// Drag & drop support across entire AI Deadline modal (supports multiple image files + live animation)
+let aiModalDragDepth = 0;
+function setAiDropzoneActive(active) {
+  const dropzone = document.getElementById('ai-screenshot-dropzone');
+  const dialog = document.querySelector('#deadline-ai-modal .ai-deadline-dialog');
   if (dropzone) {
-    e.preventDefault();
-    dropzone.classList.add('dragover');
+    dropzone.classList.toggle('dragover', active);
+    const titleEl = dropzone.querySelector('.ai-attach-text strong');
+    if (titleEl) {
+      titleEl.textContent = active
+        ? 'Lepaskan gambar di sini untuk melampirkan'
+        : 'Lampirkan Screenshot / Gambar (Opsional)';
+    }
   }
+  if (dialog) dialog.classList.toggle('is-dragging-file', active);
+}
+
+document.addEventListener('dragenter', e => {
+  const aiModal = document.getElementById('deadline-ai-modal');
+  if (!aiModal || (state.deadlineAiStep && state.deadlineAiStep !== 'input')) return;
+  if (!Array.from(e.dataTransfer?.types || []).includes('Files')) return;
+  e.preventDefault();
+  e.stopPropagation();
+  aiModalDragDepth++;
+  if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+  setAiDropzoneActive(true);
+});
+
+document.addEventListener('dragover', e => {
+  const aiModal = document.getElementById('deadline-ai-modal');
+  if (!aiModal || (state.deadlineAiStep && state.deadlineAiStep !== 'input')) return;
+  if (!Array.from(e.dataTransfer?.types || []).includes('Files')) return;
+  e.preventDefault();
+  e.stopPropagation();
+  if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+  setAiDropzoneActive(true);
 });
 
 document.addEventListener('dragleave', e => {
-  const dropzone = e.target.closest('#ai-screenshot-dropzone');
-  if (dropzone && !dropzone.contains(e.relatedTarget)) {
-    dropzone.classList.remove('dragover');
+  const aiModal = document.getElementById('deadline-ai-modal');
+  if (!aiModal) {
+    aiModalDragDepth = 0;
+    return;
+  }
+  aiModalDragDepth = Math.max(0, aiModalDragDepth - 1);
+  if (aiModalDragDepth === 0 || (e.relatedTarget && !aiModal.contains(e.relatedTarget))) {
+    aiModalDragDepth = 0;
+    setAiDropzoneActive(false);
   }
 });
 
 document.addEventListener('drop', e => {
-  const dropzone = e.target.closest('#ai-screenshot-dropzone');
-  if (dropzone) {
-    e.preventDefault();
-    dropzone.classList.remove('dragover');
-    if (e.dataTransfer?.files?.length) {
-      addAiImageFiles(e.dataTransfer.files, 'drop');
+  const aiModal = document.getElementById('deadline-ai-modal');
+  if (!aiModal || (state.deadlineAiStep && state.deadlineAiStep !== 'input')) return;
+  if (!Array.from(e.dataTransfer?.types || []).includes('Files')) return;
+  e.preventDefault();
+  e.stopPropagation();
+  aiModalDragDepth = 0;
+  setAiDropzoneActive(false);
+  if (e.dataTransfer?.files?.length) {
+    const imgs = Array.from(e.dataTransfer.files).filter(f => f && f.type && f.type.startsWith('image/'));
+    if (!imgs.length) {
+      toast('Hanya file gambar (PNG, JPG, WebP) yang dapat dilampirkan di sini.');
+      return;
     }
+    addAiImageFiles(imgs, 'drop');
   }
 });
 

@@ -1,3 +1,8 @@
+Pembaruan Notely v1.3.22:
+• Perapian Dialog Ekstrak Deadline dengan AI: Mengembalikan lebar proporsional dialog (`620px`) agar judul & area lampiran gambar tidak terimpit, menghilangkan garis fokus ganda yang terpotong di kiri-kanan kotak teks instruksi, serta menyelaraskan warna bulatan tahap *1 Input · 2 Analisis · 3 Hasil* di Mode Gelap.
+• Animasi Drag & Drop Gambar di Dialog AI Tenggat: Mendukung tarikan gambar dari File Explorer ke seluruh area dialog *Ekstrak Deadline dengan AI* dengan animasi highlight teal di dalam kotak, ikon gambar melayang halus, perubahan teks *"Lepaskan gambar di sini untuk melampirkan"*, dan kilatan sukses saat gambar masuk.
+• Sinkronisasi Langsung Indikator Google Calendar di Kanan Atas: Memastikan titik status Google Calendar di sudut kanan atas langsung berubah hijau seketika setelah akun terhubung tanpa perlu berpindah halaman.
+
 Pembaruan Notely v1.3.21:
 • Perbaikan Kotak Dropzone JSON Google Cloud Terpotong: Menambahkan `flex-shrink: 0` pada seluruh isi body modal Google Cloud agar kotak *Tarik & lepas file JSON* tidak pernah tertekan atau memotong ikon upload di bagian atas.
 • Animasi Transisi Bersih Tanpa Slide-Up dari Bawah: Mengganti animasi slide dari bawah pada perpindahan halaman/tab (`Pengaturan`, `Rekaman`, dll.) menjadi crossfade halus (`opacity`, 120ms), serta mengganti animasi modal menjadi *in-place scale pop* yang tajam dan rapi ala aplikasi desktop native.
