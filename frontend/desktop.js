@@ -39,7 +39,7 @@ function showStartupSplash(){
       <div class="splash-brand-copy-wrap">
         <div class="splash-brand-copy">
           <span class="splash-brand-name">Notely</span>
-          <span class="splash-version-tag">v${window.APP_VERSION||'1.3.27'}</span>
+          <span class="splash-version-tag">v${window.APP_VERSION||'1.3.28'}</span>
         </div>
         <div class="splash-brand-sub">Ruang catatan &amp; transkripsi AI lokal</div>
       </div>
@@ -129,10 +129,23 @@ function hideStartupSplash(){
  setTimeout(()=>splash.remove(),190);
 }
 
+async function waitForModelStorage(timeoutMs=15000){
+ const deadline=Date.now()+timeoutMs;
+ while(Date.now()<deadline){
+  const data=await api('/preferences',{});
+  state.modelStorage=data.modelRoot||'';
+  if(data.storageError)throw Error(data.storageError);
+  if(data.storageReady!==false&&state.modelStorage)return true;
+  await new Promise(r=>setTimeout(r,250));
+ }
+ return false;
+}
+
 async function prepareModelOnStartup(gpuBadge, opts={}){
  const background=Boolean(opts.background);
  try{
-  if(!await ensureModelStorage()){
+  const ready=background?await waitForModelStorage(15000):await ensureModelStorage();
+  if(!ready){
    if(!background)hideStartupSplash();
    return;
   }
@@ -170,6 +183,7 @@ async function prepareModelOnStartup(gpuBadge, opts={}){
 
   const res=await api('/model/prepare',{model:choiceIds[targetKey],gpu:gpuMode});
   engine.currentJob=res.job;
+  engine.backgroundWarmup=background;
 
   if(background){
    return;
@@ -376,7 +390,9 @@ async function poll(){
    engine.previewSignature=nextPreview;engine.previews=s.preview||[];
    if(state.recording&&state.page==='notes')updateLiveTranscript(getMeeting());
  }
- window.__notelyStatus=s.state==='recording'?'● Sedang merekam · '+(s.backend||'AI diproses'):s.state==='stopping'?'Menyimpan dan menyelesaikan transkrip…':s.backend==='Belum diuji'?'Model belum disiapkan':(s.backend||'Siap');
+ window.__notelyStatus=s.state==='recording'?'● Sedang merekam · '+(s.backend||'AI diproses'):s.state==='stopping'?'Menyimpan dan menyelesaikan transkrip…':s.backend==='Belum diuji'?(engine.currentJob?'Menyiapkan model AI…':'Model belum disiapkan'):(s.backend||'Siap');
+ const stripNote=document.querySelector('.app-strip .preview-note');
+ if(stripNote)stripNote.innerHTML=`<span class="dot"></span>${esc(window.__notelyStatus)}`;
  for(const e of s.events||[]){
   if(e.event==='transcript'){
    const m=getMeeting();if(!m||m.id==='empty')continue;
@@ -460,7 +476,7 @@ async function poll(){
   const j=s.jobs[engine.currentJob];const el=document.getElementById('wizard-status');
   if(el)el.textContent=(j.status==='running'?'Menyiapkan model: ':'')+(j.message||'');
   if(j.status==='done'){
-   engine.currentJob='';engine.modelReady=true;state.previousTranscriptionModel='';
+   engine.currentJob='';engine.backgroundWarmup=false;engine.modelReady=true;state.previousTranscriptionModel='';
    safeStore.set('notelySetupComplete',true);
    const el=document.getElementById('wizard-status');
    if(el)el.textContent='Model siap · '+(j.result?.backend||'');
@@ -475,7 +491,7 @@ async function poll(){
    }
   }
   if(j.status==='cancelled'){
-   engine.currentJob='';
+   engine.currentJob='';engine.backgroundWarmup=false;
    if(state.previousTranscriptionModel){
     state.settings.model=state.previousTranscriptionModel;
     state.previousTranscriptionModel='';
@@ -488,7 +504,7 @@ async function poll(){
    }
   }
   if(j.status==='error'){
-   engine.currentJob='';const el=document.getElementById('wizard-status');if(el)el.textContent='Persiapan gagal: '+j.message;
+   engine.currentJob='';engine.backgroundWarmup=false;const el=document.getElementById('wizard-status');if(el)el.textContent='Persiapan gagal: '+j.message;
    const button=document.getElementById('wizard-install');if(button)button.disabled=false;
    if(!document.getElementById('setup-wizard')){
     alertError('Gagal menyiapkan model: '+j.message);
@@ -621,7 +637,7 @@ function promptSelectTranscriptionModel(id){
  const m=models.find(x=>x.id===id);
  if(!m||!choiceIds[id])return;
  if(engine.state!=='idle')return toast('Hentikan dan selesaikan rekaman terlebih dahulu.');
- if(engine.currentJob||engine.transcriptionDownloadJob)return toast('Tunggu proses model transkripsi yang sedang berjalan selesai.');
+ if(engine.transcriptionDownloadJob||(engine.currentJob&&!engine.backgroundWarmup))return toast('Tunggu proses model transkripsi yang sedang berjalan selesai.');
  if(state.settings.model===id&&m.installed)return toast(m.name+' sudah menjadi model aktif.');
  state.pendingTranscriptionModel=id;
  if(!m.installed){
@@ -636,7 +652,7 @@ function promptSelectTranscriptionModel(id){
 function promptDownloadTranscriptionModel(id){
  const m=models.find(x=>x.id===id);
  if(!m||!choiceIds[id])return;
- if(engine.currentJob||engine.transcriptionDownloadJob)return toast('Satu proses model transkripsi sedang berjalan.');
+ if(engine.transcriptionDownloadJob||(engine.currentJob&&!engine.backgroundWarmup))return toast('Satu proses model transkripsi sedang berjalan.');
  state.pendingDownloadTranscription=id;
  return modal('Unduh model transkripsi?',
   `Yakin ingin mengunduh <strong>${esc(m.name)}</strong> (sekitar <strong>${esc(m.size)}</strong>) ke penyimpanan lokal? Anda dapat membatalkan kapan saja dan file sementara akan langsung dihapus.`,
@@ -656,7 +672,8 @@ async function selectTranscriptionModel(id){
  const m=models.find(x=>x.id===id);
  if(!m||!choiceIds[id])return;
  if(engine.state!=='idle')return toast('Hentikan dan selesaikan rekaman terlebih dahulu.');
- if(engine.currentJob||engine.transcriptionDownloadJob)return toast('Tunggu proses model transkripsi yang sedang berjalan selesai.');
+ if(engine.transcriptionDownloadJob||(engine.currentJob&&!engine.backgroundWarmup))return toast('Tunggu proses model transkripsi yang sedang berjalan selesai.');
+ engine.backgroundWarmup=false;
  const prevModel=state.settings.model;
  state.previousTranscriptionModel=prevModel!==id?prevModel:'';
  state.settings.model=id;persistSettings();engine.modelReady=false;

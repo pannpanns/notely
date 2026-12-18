@@ -19,12 +19,12 @@ PATTERNS = ['config.json','preprocessor_config.json','model.bin','tokenizer.json
 _metadata = {}
 
 
-def metadata(model):
+def metadata(model, timeout=3):
     if model in _metadata:
         return _metadata[model]
     from huggingface_hub import HfApi
     repo, patterns, subdir = REPOSITORIES[model]
-    info = HfApi().model_info(repo, files_metadata=True, timeout=8)
+    info = HfApi().model_info(repo, files_metadata=True, timeout=timeout)
     files = [f for f in info.siblings if any(fnmatch.fnmatch(f.rfilename,p) for p in (patterns or PATTERNS))]
     total = sum(f.size or 0 for f in files)
     _metadata[model] = {'sizeBytes':total, 'revision':info.sha}

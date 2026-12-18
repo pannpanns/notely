@@ -318,15 +318,18 @@ class Service:
         return {'backend':backend,'warning':warning,'choice':choice}
     def transcription_catalog(self):
         from engine.model_runtime import MODEL_IDS
-        from engine.model_download import metadata, is_installed
+        from engine.model_download import metadata, is_installed, _metadata
         from concurrent.futures import ThreadPoolExecutor
         def describe(item):
             name,model=item
             installed=is_installed(model)
-            try:info=metadata(model)
-            except Exception:info={'sizeBytes':None}
+            if model in _metadata:
+                info=_metadata[model]
+            else:
+                try:info=metadata(model, timeout=2.5)
+                except Exception:info={'sizeBytes':None}
             return {'name':name,'installed':installed,**info}
-        with ThreadPoolExecutor(max_workers=6) as pool:
+        with ThreadPoolExecutor(max_workers=8) as pool:
             return {'models':list(pool.map(describe,MODEL_IDS.items()))}
     def download_transcription_model(self,choice):
         from engine.model_runtime import MODEL_IDS

@@ -300,6 +300,9 @@ handleClick=function(action,id){
  if((action==='tab'&&id==='summary')||action==='go-summary'||(action==='choose-provider'&&id==='ollama')){
   if(!localCatalog.loaded&&!localCatalog.loading)loadLocalCatalog();
  }
+ if(action==='tab'&&id==='transcription'){
+  if(!transcriptionCatalogLoaded&&!transcriptionCatalogLoading)loadTranscriptionSizes();
+ }
  return result;
 };
 document.addEventListener('change',e=>{if(e.target.dataset.change==='cloud-provider')handleClick('choose-provider',e.target.value);});
@@ -313,8 +316,10 @@ async function loadTranscriptionSizes(force=false){
  if(transcriptionCatalogLoaded&&!force)return;
  transcriptionCatalogLoading=true;
  if(force&&state.page==='settings'&&state.tab==='transcription')refreshPage();
+ let ok=false;
  try{const data=await api('/transcription/catalog',{});
   transcriptionCatalogLoaded=true;
+  ok=true;
   for(const m of models){
    const info=data.models.find(x=>x.name===choiceIds[m.id]);
    if(!info)continue;
@@ -326,14 +331,14 @@ async function loadTranscriptionSizes(force=false){
  }catch{if(!force)transcriptionCatalogLoaded=false;}
  finally{
   transcriptionCatalogLoading=false;
-  if(state.page==='settings'&&state.tab==='transcription')refreshPage();
+  if((ok||force)&&state.page==='settings'&&state.tab==='transcription')refreshPage();
  }
 }
 function transcriptionModelCard(m){
  const chosen=state.settings.model===m.id;
  const dlJobId=activeTranscriptionDownloadId(m);
  const downloading=Boolean(dlJobId);
- const busy=Boolean(engine.currentJob||engine.transcriptionDownloadJob);
+ const busy=Boolean(engine.transcriptionDownloadJob||(engine.currentJob&&!engine.backgroundWarmup));
  const catClass=m.category==='multi-pro'?'cat-flagship':m.category==='multi-light'?'cat-balanced':'cat-light';
  const catLabel=m.catLabel||(m.group==='id'?'Khusus Indonesia':'Multibahasa');
  return `<article class="local-model ${chosen?'chosen':''}">
@@ -362,7 +367,6 @@ function transcriptionModelCard(m){
 }
 // Offline estimates are shown immediately; live metadata replaces them when available.
 transcriptionTab=function(){
- loadTranscriptionSizes();
  const currentCat=state.transcriptionCategory||'all';
  const countAll=models.length;
  const countId=models.filter(m=>m.category==='id').length;
