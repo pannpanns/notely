@@ -15,7 +15,7 @@ function drag(type,files=[file]){const event=new w.Event(type,{bubbles:true,canc
  drag('drop');assert.equal(w.document.querySelector('#audio-drop-overlay'),null);
  assert.ok(w.document.querySelector('.import-file').textContent.includes('test.wav'));
  assert.equal(w.document.querySelector('#audio-import-dialog').getAttribute('aria-modal'),'true');
- assert.equal(w.document.querySelectorAll('#import-model option').length,6);
+ assert.equal(w.document.querySelectorAll('#import-model option').length,run('models.length'));
  run('closeAudioImport()');
  for(const ext of ['mp3','ogg','opus','m4a','aac','wma','aiff','webm','mp4']){w.sample=new w.File(['audio'],'sample.'+ext);run('selectImportFiles([window.sample])');assert.ok(w.document.querySelector('.import-file'));run('closeAudioImport()');}
 
