@@ -8,6 +8,8 @@ from pathlib import Path
 REPOSITORIES = {
  'maleo-ai/whisper-small-id': ('maleo-ai/whisper-small-id', ['ct2-int8/*'], 'ct2-int8'),
  'maleo-ai/whisper-large-v3-turbo-id': ('maleo-ai/whisper-large-v3-turbo-id', ['ct2-int8/*'], 'ct2-int8'),
+ 'cahya/faster-whisper-medium-id': ('cahya/faster-whisper-medium-id', None, ''),
+ 'Zoont/faster-whisper-large-v3-turbo-int8-ct2': ('Zoont/faster-whisper-large-v3-turbo-int8-ct2', None, ''),
  'small': ('Systran/faster-whisper-small', None, ''),
  'medium': ('Systran/faster-whisper-medium', None, ''),
  'turbo': ('mobiuslabsgmbh/faster-whisper-large-v3-turbo', None, ''),

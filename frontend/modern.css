@@ -1521,7 +1521,7 @@ body:has(.deadlines-page) #recording-dock,
   align-items: center;
   justify-content: center;
   flex-direction: column;
-  transition: opacity 0.38s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.38s ease;
+  transition: opacity 0.16s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.16s ease;
   user-select: none;
 }
 #startup-splash.splash-fade-out {

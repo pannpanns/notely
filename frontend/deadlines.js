@@ -47,25 +47,48 @@ function maskEmail(email) {
 // GOOGLE CALENDAR API & FLOW
 // --------------------------------------------------------------------------
 
-// Standing automatic two-way background polling for Google Calendar (pull smartphone / web changes every 25s)
+// Fast two-way background polling for Google Calendar (every 5s while visible, using ETag 304)
+async function runSilentGcalPull(force = false) {
+  if (window.__gcalPullInFlight) return;
+  if (typeof api !== 'function' || !engine.ready) return;
+  if (!state.gcalStatus || !state.gcalStatus.connected) return;
+  if (!force && state.gcalStatus.autoSync === false) return;
+  if (!force && typeof document !== 'undefined' && document.hidden) return;
+  window.__gcalPullInFlight = true;
+  window.__lastGcalPullTime = Date.now();
+  try {
+    const res = await api('/gcalendar/pull', force ? { force: true } : {});
+    if (res && (res.imported > 0 || res.updated > 0)) {
+      await loadDeadlinesData();
+      if (state.page === 'deadlines' || state.page === 'home') {
+        refreshPage();
+      }
+    }
+  } catch (e) {
+    // Passive background polling must remain silent
+  } finally {
+    window.__gcalPullInFlight = false;
+  }
+}
+
 function startGcalBackgroundPolling() {
   if (window.__gcalBackgroundPollInterval) return;
-  window.__gcalBackgroundPollInterval = setInterval(async () => {
-    try {
-      if (typeof api !== 'function' || !engine.ready) return;
-      if (!state.gcalStatus || !state.gcalStatus.connected) return;
-
-      const res = await api('/gcalendar/pull', {});
-      if (res && (res.imported > 0 || res.updated > 0)) {
-        await loadDeadlinesData();
-        if (state.page === 'deadlines') {
-          refreshPage();
-        }
+  window.__gcalBackgroundPollInterval = setInterval(() => {
+    runSilentGcalPull(false);
+  }, 5000);
+  if (!window.__gcalFocusSyncWired && typeof window !== 'undefined') {
+    window.__gcalFocusSyncWired = true;
+    const onWake = () => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      if (!window.__lastGcalPullTime || Date.now() - window.__lastGcalPullTime > 2000) {
+        runSilentGcalPull(false);
       }
-    } catch (e) {
-      // Passive background polling must remain silent
+    };
+    window.addEventListener('focus', onWake);
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onWake);
     }
-  }, 25000);
+  }
 }
 
 function syncGcalStripIndicator() {
@@ -85,15 +108,8 @@ async function loadGcalStatus() {
         syncGcalStripIndicator();
         if (data.connected) {
           startGcalBackgroundPolling();
-          if (!window.__lastGcalPullTime || Date.now() - window.__lastGcalPullTime > 15000) {
-            window.__lastGcalPullTime = Date.now();
-            api('/gcalendar/pull', {}).then(res => {
-              if (res && (res.imported > 0 || res.updated > 0)) {
-                loadDeadlinesData().then(() => {
-                  if (state.page === 'deadlines' || state.page === 'home') refreshPage();
-                });
-              }
-            }).catch(() => {});
+          if (!window.__lastGcalPullTime || Date.now() - window.__lastGcalPullTime > 3000) {
+            runSilentGcalPull(false);
           }
         }
       }

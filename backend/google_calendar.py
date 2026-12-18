@@ -442,6 +442,7 @@ def sync_event_to_google_calendar(data_root: str | Path, item: dict) -> dict:
                     )
                     with urllib.request.urlopen(req, timeout=15) as resp:
                         res = json.loads(resp.read().decode('utf-8'))
+                    _clear_pull_etag(data_root)
                     return {
                         'success': True,
                         'gcal_event_id': res.get('id', ''),
@@ -482,6 +483,16 @@ def sync_event_to_google_calendar(data_root: str | Path, item: dict) -> dict:
         'htmlLink': web_url
     }
 
+_pull_etags: dict[str, str] = {}
+
+
+def _clear_pull_etag(data_root: str | Path):
+    try:
+        _pull_etags.pop(str(Path(data_root).resolve()), None)
+    except Exception:
+        _pull_etags.clear()
+
+
 def delete_event_from_google_calendar(data_root: str | Path, gcal_event_id: str):
     """Safely delete an event from user's Google Calendar if synced."""
     if not gcal_event_id or str(gcal_event_id).startswith('direct_') or str(gcal_event_id).startswith('demo_'):
@@ -496,13 +507,14 @@ def delete_event_from_google_calendar(data_root: str | Path, gcal_event_id: str)
         req = urllib.request.Request(url, headers={'Authorization': f'Bearer {token}'}, method='DELETE')
         with urllib.request.urlopen(req, timeout=10):
             pass
+        _clear_pull_etag(data_root)
     except Exception:
         pass
 
 def String_pad(n: int) -> str:
     return str(n).zfill(2)
 
-def pull_events_from_google_calendar(data_root: str | Path) -> dict:
+def pull_events_from_google_calendar(data_root: str | Path, force: bool = False) -> dict:
     """Two-way sync: Pull updated or newly created events from Google Calendar (e.g. from smartphone or web) into Notely."""
     tokens = get_tokens(data_root)
     connected = bool(tokens.get('refresh_token') or (tokens.get('mode') == 'oauth' and tokens.get('access_token')))
@@ -517,9 +529,21 @@ def pull_events_from_google_calendar(data_root: str | Path) -> dict:
         time_min = (now - datetime.timedelta(days=30)).isoformat().replace('+00:00', 'Z')
         time_max = (now + datetime.timedelta(days=90)).isoformat().replace('+00:00', 'Z')
         url = f"https://www.googleapis.com/calendar/v3/calendars/primary/events?timeMin={time_min}&timeMax={time_max}&maxResults=250&singleEvents=true&showDeleted=true"
-        req = urllib.request.Request(url, headers={'Authorization': f'Bearer {token}'})
-        with urllib.request.urlopen(req, timeout=15) as resp:
-            data = json.loads(resp.read().decode('utf-8'))
+        etag_key = str(Path(data_root).resolve())
+        headers = {'Authorization': f'Bearer {token}'}
+        if not force and etag_key in _pull_etags:
+            headers['If-None-Match'] = _pull_etags[etag_key]
+        req = urllib.request.Request(url, headers=headers)
+        try:
+            with urllib.request.urlopen(req, timeout=12) as resp:
+                resp_etag = resp.headers.get('ETag')
+                data = json.loads(resp.read().decode('utf-8'))
+                if resp_etag or data.get('etag'):
+                    _pull_etags[etag_key] = resp_etag or data.get('etag')
+        except urllib.error.HTTPError as he:
+            if he.code == 304:
+                return {'success': True, 'imported': 0, 'updated': 0, 'notModified': True}
+            raise
 
         events = data.get('items', [])
         deadlines = load_deadlines(data_root)

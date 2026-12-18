@@ -2,8 +2,8 @@
 'use strict';
 const engine = {base:'',token:'',ready:false, gpu:false, gpuReport:'', selectedSpeaker:null, selectedMic:null, state:'idle', since:0, polling:false, currentJob:'',transcriptionDownloadJob:'',summaryJob:'', transcribeJob:'',ollamaJob:'',modelReady:false,previews:[],previewSignature:'', lastSession:null, cudaJob:'', cudaDownloaded:false, hasNvidia:false, preferCuda:true};
 const choiceIds = {
- 'maleo-turbo':'Indonesia Turbo (terlatih, GPU)', 'maleo-small':'Indonesia Small (terlatih)',
- 'whisper-small':'Whisper small (umum)', 'whisper-medium':'Whisper medium (umum)',
+ 'maleo-turbo':'Indonesia Turbo (terlatih, GPU)', 'cahya-medium':'Indonesia Medium (Cahya ID)', 'maleo-small':'Indonesia Small (terlatih)',
+ 'whisper-turbo-int8':'Whisper Turbo INT8 (cepat)', 'whisper-small':'Whisper small (umum)', 'whisper-medium':'Whisper medium (umum)',
  'whisper-turbo':'Whisper turbo (umum)', 'whisper-large':'Whisper large-v3 (umum)'
 };
 function native(){return window.__TAURI__?.core?.invoke;}
@@ -39,7 +39,7 @@ function showStartupSplash(){
       <div class="splash-brand-copy-wrap">
         <div class="splash-brand-copy">
           <span class="splash-brand-name">Notely</span>
-          <span class="splash-version-tag">v${window.APP_VERSION||'1.3.26'}</span>
+          <span class="splash-version-tag">v${window.APP_VERSION||'1.3.27'}</span>
         </div>
         <div class="splash-brand-sub">Ruang catatan &amp; transkripsi AI lokal</div>
       </div>
@@ -126,7 +126,7 @@ function hideStartupSplash(){
  const splash=document.getElementById('startup-splash');
  if(!splash)return;
  splash.classList.add('splash-fade-out');
- setTimeout(()=>splash.remove(),420);
+ setTimeout(()=>splash.remove(),190);
 }
 
 async function prepareModelOnStartup(gpuBadge, opts={}){
@@ -229,19 +229,26 @@ async function prepareModelOnStartup(gpuBadge, opts={}){
 }
 
 async function startup(){
+ const returningUser=Boolean(safeStore.get('notelySetupComplete'));
+ const cachedGpu=safeStore.get('notelyLastGpu');
+ if(cachedGpu&&typeof cachedGpu==='object'){
+  engine.hasNvidia=Boolean(cachedGpu.hasNvidia);
+  engine.cudaDownloaded=Boolean(cachedGpu.cudaDownloaded);
+  engine.gpu=Boolean(cachedGpu.gpu);
+ }
  showStartupSplash();
  if(!native()) {
   updateSplash('Mode Pratinjau','Backend desktop tidak tersedia di peramban web.',100);
   window.__notelyStatus='Mode pratinjau — backend desktop tidak tersedia';
-  setTimeout(hideStartupSplash,300);
+  setTimeout(hideStartupSplash,120);
   render();
   return;
  }
 
- updateSplash('Menghubungkan mesin desktop…','Memulai koneksi backend lokal…',20);
- let data;for(let attempt=0;attempt<60;attempt++){
+ updateSplash('Menghubungkan mesin desktop…','Memulai koneksi backend lokal…',25);
+ let data;for(let attempt=0;attempt<140;attempt++){
   try{data=await native()('bridge_connection');if(data?.url&&data?.token)break;}catch{}
-  await new Promise(r=>setTimeout(r,80));
+  await new Promise(r=>setTimeout(r,25));
  }
  if(!data?.url) {
   window.__notelyStatus='Backend tidak terhubung';
@@ -251,25 +258,53 @@ async function startup(){
  }
  engine.base=data.url;engine.token=data.token;engine.ready=true;
 
- updateSplash('Menyiapkan mesin lokal…','Menghubungkan server transkripsi…',45);
- for(let attempt=0;attempt<120;attempt++){
+ updateSplash('Menyiapkan mesin lokal…','Menghubungkan server transkripsi…',55);
+ for(let attempt=0;attempt<220;attempt++){
   try{await api('/status');break;}catch(e){
-   if(attempt===119){
+   if(attempt===219){
     engine.ready=false;
     window.__notelyStatus='Backend gagal memulai';
     showSplashActions('Backend lokal gagal merespons. Tutup dan buka kembali Notely.');
     render();
     return;
    }
-   await new Promise(r=>setTimeout(r,120));
+   await new Promise(r=>setTimeout(r,35));
   }
  }
  window.__notelyStatus='Mesin lokal terhubung';
 
- updateSplash('Memuat ruang kerja & perangkat…','Mendeteksi audio, GPU, dan catatan Anda…',75);
  const loadPrefs=async()=>{
   try{const saved=await api('/preferences',{});state.savedKeys=saved.keys||{};state.apiKey=state.savedKeys[state.settings.provider]||'';state.modelStorage=saved.modelRoot||'';}catch(e){console.warn(e);}
  };
+
+ (function schedulePoll(){
+  poll().finally(()=>{
+   const fast=engine.state==='recording'||engine.state==='stopping'||state.recording;
+   setTimeout(schedulePoll,fast?180:500);
+  });
+ })();
+
+ // Returning users with cached setup enter Beranda immediately while devices, sessions, GPU & model warm up in background!
+ if(returningUser){
+  render();
+  hideStartupSplash();
+  const prefsP=loadPrefs();
+  const gpuP=detectGpu();
+  const sessionsP=loadSessions().then(()=>{if(state.page==='home'||state.page==='recordings'||state.page==='notes')refreshPage();}).catch(()=>{});
+  const devicesP=findDevices().then(()=>{if(state.page==='settings'&&state.tab==='recordings')applyDeviceDropdown();}).catch(()=>{});
+  Promise.allSettled([prefsP,gpuP]).then(()=>{
+   engine.deviceChecked=true;
+   const gpuBadge=engine.hasNvidia?`NVIDIA GPU (${engine.gpu?'CUDA Siap':'Terdeteksi'})`:'Mode CPU (Hemat Daya)';
+   prepareModelOnStartup(gpuBadge,{background:true});
+  });
+  Promise.allSettled([sessionsP,devicesP]).then(()=>{
+   if(typeof loadLocalCatalog==='function')loadLocalCatalog();
+   if(typeof loadTranscriptionSizes==='function')loadTranscriptionSizes();
+  });
+  return;
+ }
+
+ updateSplash('Memuat ruang kerja & perangkat…','Mendeteksi audio, GPU, dan catatan Anda…',80);
  await Promise.allSettled([loadPrefs(),loadSessions(),findDevices(),detectGpu()]);
  engine.deviceChecked=true;
  render();
@@ -281,22 +316,9 @@ async function startup(){
 
  if(typeof loadLocalCatalog==='function')loadLocalCatalog();
  if(typeof loadTranscriptionSizes==='function')loadTranscriptionSizes();
- (function schedulePoll(){
-  poll().finally(()=>{
-   const fast=engine.state==='recording'||engine.state==='stopping'||state.recording;
-   setTimeout(schedulePoll,fast?180:500);
-  });
- })();
 
- const canFastBoot=Boolean(safeStore.get('notelySetupComplete'))&&(!engine.hasNvidia||engine.cudaDownloaded);
- if(canFastBoot){
-  updateSplash('Siap digunakan','Memuat model AI di latar belakang…',100,gpuBadge);
-  setTimeout(hideStartupSplash,140);
-  prepareModelOnStartup(gpuBadge,{background:true});
- }else{
-  updateSplash('Menyiapkan model AI transkripsi…','Memuat model ke memori agar siap merekam…',null,gpuBadge);
-  await prepareModelOnStartup(gpuBadge,{background:false});
- }
+ updateSplash('Menyiapkan model AI transkripsi…','Memuat model ke memori agar siap merekam…',null,gpuBadge);
+ await prepareModelOnStartup(gpuBadge,{background:false});
 }
 
 async function activateSavedModel(){
@@ -325,6 +347,7 @@ async function detectGpu(){
  engine.cudaDownloaded=Boolean(x.cudaInstalled);
  const match=engine.gpuReport.match(/CTranslate2:\s*(\d+)\s*GPU/);
  engine.gpu=Boolean(match&&Number(match[1])>0&&engine.cudaDownloaded);
+ safeStore.set('notelyLastGpu',{hasNvidia:engine.hasNvidia,cudaDownloaded:engine.cudaDownloaded,gpu:engine.gpu});
  window.__notelyGpuStatus=engine.hasNvidia?'NVIDIA terdeteksi: '+x.nvidia+' · '+(engine.cudaDownloaded?'Paket GPU tersedia.':'Percepatan CUDA dapat diunduh saat persiapan.'):'Tidak ada NVIDIA yang terdeteksi. CPU digunakan otomatis.';
  }catch(err){window.__notelyGpuStatus='Pemeriksaan GPU gagal: '+err.message;engine.gpu=false;}
 }
@@ -538,6 +561,9 @@ async function startRecording(){
   toast('Menyiapkan model AI transkripsi... Mohon tunggu sejenak.');
   try{await activateSavedModel();}catch(e){showWizard();}
   return;
+ }
+ if(!engine.selectedSpeaker){
+  try{await findDevices();}catch{}
  }
  if(!engine.selectedSpeaker)return toast('Speaker belum tersedia. Buka Pengaturan → Rekaman.');
  state.recordStarting=true;

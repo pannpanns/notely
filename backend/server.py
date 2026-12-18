@@ -8,9 +8,6 @@ from pathlib import Path
 HERE=Path(__file__).resolve().parent
 sys.path.insert(0,str(HERE/'engine'))  # v1.8 engine modules use absolute local imports.
 from engine.folder_store import Collections
-from engine.audio_import import AUDIO_EXTENSIONS, normalize_audio
-from engine.recording import RecordingEngine
-from engine.audio_capture import enumerate_devices, AudioDevice, diagnose
 from engine.model_runtime import ModelManager, MODEL_CHOICES, runtime_report, discover_nvidia
 from engine.cuda_setup import install_cuda, cuda_root, cuda_installed
 from engine.core import new_session, default_output_root, read_json, export_transcript, nice_seconds
@@ -18,6 +15,24 @@ from providers import PROVIDERS, models_for, summarize, test_connection
 import preferences
 import managed_ollama
 from local_models import catalog, pull_model
+
+AUDIO_EXTENSIONS = {'.wav', '.flac', '.mp3', '.m4a', '.ogg', '.mp4', '.mkv', '.webm', '.aac', '.wma'}
+
+def _enumerate_devices():
+    from engine.audio_capture import enumerate_devices
+    return enumerate_devices()
+
+def _diagnose_device(dev, seconds):
+    from engine.audio_capture import diagnose
+    return diagnose(dev, seconds)
+
+def _recording_engine():
+    from engine.recording import RecordingEngine
+    return RecordingEngine
+
+def _normalize_audio(src, dst):
+    from engine.audio_import import normalize_audio
+    return normalize_audio(src, dst)
 
 def trim_memory():
     """Trim unused heap pages back to the Windows memory manager."""
@@ -181,7 +196,7 @@ class Service:
     def start(self,args):
         with self.lock:
             if self.state!='idle':raise ValueError('Perekaman masih berlangsung atau sedang diselesaikan.')
-            speakers,mics,_=enumerate_devices()
+            speakers,mics,_=_enumerate_devices()
             device_id=int(args.get('speaker',-1))
             speaker=next((d for d in speakers if d.index==device_id),None)
             if speaker is None:raise ValueError('Pilih output speaker yang tersedia.')
@@ -196,6 +211,7 @@ class Service:
             session=new_session(self.root,str(args.get('title','Catatan transkripsi'))[:70])
             from engine.core import refresh_metadata
             refresh_metadata(session,folder=folder)
+            RecordingEngine=_recording_engine()
             engine=RecordingEngine(self,session,chosen,model,str(args.get('language','Indonesia')),gpu, bool(args.get('livePreview', False)))
             self.recording=engine;self.active_session=str(session);self.state='recording';self.spectra={};self.preview={};self.transcript_count=0
             engine.start()
@@ -380,7 +396,7 @@ class Service:
         session=None
         try:
             session=new_session(self.root,title)
-            info=normalize_audio(tmp,session/'audio_komputer.flac')
+            info=_normalize_audio(tmp,session/'audio_komputer.flac')
             meta=read_json(session/'metadata.json',{})
             meta.update(status='diimpor',audio=['audio_komputer.flac'],folder=folder,**info)
             (session/'metadata.json').write_text(json.dumps(meta,ensure_ascii=False),encoding='utf-8')
@@ -459,7 +475,7 @@ class Handler(BaseHTTPRequestHandler):
             svc=self.server.service
             if path=='/status':out=svc.status(int(q.get('since',[0])[0]))
             elif path=='/devices':
-                a,b,default=enumerate_devices()
+                a,b,default=_enumerate_devices()
                 out={'speakers':[vars(x) for x in a],'microphones':[vars(x) for x in b],'default':default}
             elif path=='/sessions':out=svc.sessions()
             elif path=='/folders':out=svc.folders.list()
@@ -516,7 +532,7 @@ class Handler(BaseHTTPRequestHandler):
                 out={'synced':synced_count,'total':len(deadlines),'errors':errors}
             elif path=='/gcalendar/pull':
                 from google_calendar import pull_events_from_google_calendar
-                out = pull_events_from_google_calendar(svc.root)
+                out = pull_events_from_google_calendar(svc.root, force=bool(args.get('force')))
             elif path=='/open-url':
                 import subprocess, sys, os
                 target_url=str(q.get('url',[''])[0]).strip()
@@ -588,12 +604,12 @@ class Handler(BaseHTTPRequestHandler):
                 out=svc.job('cuda',lambda update:install_cuda(update))
             elif path=='/test/audio':
                 if svc.state!='idle':raise ValueError('Tes audio dilakukan sebelum merekam.')
-                outputs,_,_=enumerate_devices()
+                outputs,_,_=_enumerate_devices()
                 dev=next((d for d in outputs if d.index==int(args.get('speaker',-1))),None)
                 if dev is None:raise ValueError('Speaker tidak ditemukan.')
                 def test(progress):
                     progress('Memeriksa suara selama 5 detik...')
-                    rms=diagnose(dev,5.)
+                    rms=_diagnose_device(dev,5.)
                     return {'rms':rms,'message': 'Suara terdeteksi dengan baik.' if rms>0.0006 else 'Audio hening. Periksa speaker dan perangkat rekaman.'}
                 out=svc.job('audio_test',test)
             elif path=='/summary':out=svc.summarize(args)
@@ -794,7 +810,7 @@ class Handler(BaseHTTPRequestHandler):
                 out={'synced':synced_count,'total':len(deadlines),'errors':errors}
             elif path=='/gcalendar/pull':
                 from google_calendar import pull_events_from_google_calendar
-                out = pull_events_from_google_calendar(svc.root)
+                out = pull_events_from_google_calendar(svc.root, force=bool(args.get('force')))
             elif path=='/open-url':
                 import subprocess, sys, os
                 target_url=str(args.get('url','')).strip()
@@ -839,6 +855,13 @@ def main():
     server.daemon_threads=True
     server.secret=args.token;server.service=Service(args.data_root)
     if sys.stdout is not None: print('ENGINE_READY',flush=True)
+    def _bg_warm_imports():
+        try:
+            _enumerate_devices()
+            _recording_engine()
+        except Exception:
+            pass
+    threading.Thread(target=_bg_warm_imports,daemon=True,name='WarmImports').start()
     try:server.serve_forever(poll_interval=.25)
     except KeyboardInterrupt:pass
     finally:

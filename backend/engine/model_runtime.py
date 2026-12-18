@@ -14,6 +14,8 @@ from cuda_runtime import register_cuda_dlls, dll_report
 MODEL_CHOICES = (
     'Indonesia Small (terlatih)',
     'Indonesia Turbo (terlatih, GPU)',
+    'Indonesia Medium (Cahya ID)',
+    'Whisper Turbo INT8 (cepat)',
     'Whisper small (umum)',
     'Whisper medium (umum)',
     'Whisper turbo (umum)',
@@ -22,10 +24,12 @@ MODEL_CHOICES = (
 MODEL_IDS = {
     MODEL_CHOICES[0]: 'maleo-ai/whisper-small-id',
     MODEL_CHOICES[1]: 'maleo-ai/whisper-large-v3-turbo-id',
-    MODEL_CHOICES[2]: 'small',
-    MODEL_CHOICES[3]: 'medium',
-    MODEL_CHOICES[4]: 'turbo',
-    MODEL_CHOICES[5]: 'large-v3',
+    MODEL_CHOICES[2]: 'cahya/faster-whisper-medium-id',
+    MODEL_CHOICES[3]: 'Zoont/faster-whisper-large-v3-turbo-int8-ct2',
+    MODEL_CHOICES[4]: 'small',
+    MODEL_CHOICES[5]: 'medium',
+    MODEL_CHOICES[6]: 'turbo',
+    MODEL_CHOICES[7]: 'large-v3',
 }
 MODEL_LANGUAGE = {'id': 'id', 'en': 'en', 'Otomatis': None}
 

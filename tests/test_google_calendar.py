@@ -112,6 +112,38 @@ class GoogleCalendarTests(unittest.TestCase):
             self.assertFalse(res['success'])
             self.assertEqual(res['imported'], 0)
 
+    def test_pull_events_etag_not_modified(self):
+        import io
+        import urllib.error
+        from unittest.mock import patch
+        from google_calendar import pull_events_from_google_calendar, _clear_pull_etag
+        with tempfile.TemporaryDirectory() as td:
+            _clear_pull_etag(td)
+            save_tokens(td, {
+                'access_token': 'ya29.sample',
+                'refresh_token': '1//sample_refresh',
+                'email': 'mahasiswa@gmail.com',
+                'expires_at': 9999999999
+            })
+            class FakeResp:
+                headers = {'ETag': '"etag-v1"'}
+                def read(self): return b'{"etag":"\\"etag-v1\\"","items":[]}'
+                def __enter__(self): return self
+                def __exit__(self, *a): return False
+            seen_headers = []
+            def fake_urlopen(req, timeout=12):
+                seen_headers.append(dict(req.header_items()))
+                if len(seen_headers) == 1:
+                    return FakeResp()
+                raise urllib.error.HTTPError(req.full_url, 304, 'Not Modified', {}, io.BytesIO(b''))
+            with patch('google_calendar.urllib.request.urlopen', side_effect=fake_urlopen):
+                r1 = pull_events_from_google_calendar(td)
+                r2 = pull_events_from_google_calendar(td)
+            self.assertTrue(r1['success'])
+            self.assertTrue(r2['success'])
+            self.assertTrue(r2.get('notModified'))
+            self.assertEqual(seen_headers[1].get('If-none-match'), '"etag-v1"')
+
 
 if __name__ == '__main__':
     unittest.main()
