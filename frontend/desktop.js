@@ -39,7 +39,7 @@ function showStartupSplash(){
       <div class="splash-brand-copy-wrap">
         <div class="splash-brand-copy">
           <span class="splash-brand-name">Notely</span>
-          <span class="splash-version-tag">v${window.APP_VERSION||'1.3.28'}</span>
+          <span class="splash-version-tag">v${window.APP_VERSION||'1.3.29'}</span>
         </div>
         <div class="splash-brand-sub">Ruang catatan &amp; transkripsi AI lokal</div>
       </div>
@@ -144,7 +144,7 @@ async function waitForModelStorage(timeoutMs=15000){
 async function prepareModelOnStartup(gpuBadge, opts={}){
  const background=Boolean(opts.background);
  try{
-  const ready=background?await waitForModelStorage(15000):await ensureModelStorage();
+  const ready=await waitForModelStorage(15000);
   if(!ready){
    if(!background)hideStartupSplash();
    return;
@@ -204,7 +204,7 @@ async function prepareModelOnStartup(gpuBadge, opts={}){
     safeStore.set('notelySetupComplete',true);
     window.__notelyStatus=job?.result?.backend||'Model siap';
     updateSplash('Siap digunakan',`${targetLabel} aktif di memori`,100,gpuBadge);
-    setTimeout(hideStartupSplash,140);
+    hideStartupSplash();
     return;
    }
    if(job?.status==='running'){
@@ -245,7 +245,8 @@ async function prepareModelOnStartup(gpuBadge, opts={}){
 async function startup(){
  const returningUser=Boolean(safeStore.get('notelySetupComplete'));
  const cachedGpu=safeStore.get('notelyLastGpu');
- if(cachedGpu&&typeof cachedGpu==='object'){
+ const hasCachedGpu=Boolean(cachedGpu&&typeof cachedGpu==='object'&&typeof cachedGpu.hasNvidia==='boolean');
+ if(hasCachedGpu){
   engine.hasNvidia=Boolean(cachedGpu.hasNvidia);
   engine.cudaDownloaded=Boolean(cachedGpu.cudaDownloaded);
   engine.gpu=Boolean(cachedGpu.gpu);
@@ -259,7 +260,7 @@ async function startup(){
   return;
  }
 
- updateSplash('Menghubungkan mesin desktop…','Memulai koneksi backend lokal…',25);
+ updateSplash('Menghubungkan mesin…','Memulai server lokal…',20);
  let data;for(let attempt=0;attempt<140;attempt++){
   try{data=await native()('bridge_connection');if(data?.url&&data?.token)break;}catch{}
   await new Promise(r=>setTimeout(r,25));
@@ -272,7 +273,7 @@ async function startup(){
  }
  engine.base=data.url;engine.token=data.token;engine.ready=true;
 
- updateSplash('Menyiapkan mesin lokal…','Menghubungkan server transkripsi…',55);
+ updateSplash('Menyiapkan perangkat & audio…','Mendeteksi speaker dan ruang kerja…',45);
  for(let attempt=0;attempt<220;attempt++){
   try{await api('/status');break;}catch(e){
    if(attempt===219){
@@ -291,35 +292,12 @@ async function startup(){
   try{const saved=await api('/preferences',{});state.savedKeys=saved.keys||{};state.apiKey=state.savedKeys[state.settings.provider]||'';state.modelStorage=saved.modelRoot||'';}catch(e){console.warn(e);}
  };
 
- (function schedulePoll(){
-  poll().finally(()=>{
-   const fast=engine.state==='recording'||engine.state==='stopping'||state.recording;
-   setTimeout(schedulePoll,fast?180:500);
-  });
- })();
-
- // Returning users with cached setup enter Beranda immediately while devices, sessions, GPU & model warm up in background!
- if(returningUser){
-  render();
-  hideStartupSplash();
-  const prefsP=loadPrefs();
-  const gpuP=detectGpu();
-  const sessionsP=loadSessions().then(()=>{if(state.page==='home'||state.page==='recordings'||state.page==='notes')refreshPage();}).catch(()=>{});
-  const devicesP=findDevices().then(()=>{if(state.page==='settings'&&state.tab==='recordings')applyDeviceDropdown();}).catch(()=>{});
-  Promise.allSettled([prefsP,gpuP]).then(()=>{
-   engine.deviceChecked=true;
-   const gpuBadge=engine.hasNvidia?`NVIDIA GPU (${engine.gpu?'CUDA Siap':'Terdeteksi'})`:'Mode CPU (Hemat Daya)';
-   prepareModelOnStartup(gpuBadge,{background:true});
-  });
-  Promise.allSettled([sessionsP,devicesP]).then(()=>{
-   if(typeof loadLocalCatalog==='function')loadLocalCatalog();
-   if(typeof loadTranscriptionSizes==='function')loadTranscriptionSizes();
-  });
-  return;
+ // Load ONLY essentials before opening Beranda (skip slow network catalogs & redundant nvidia-smi when cached)
+ const essentialTasks=[loadPrefs(),findDevices(),loadSessions()];
+ if(!returningUser||!hasCachedGpu||!engine.cudaDownloaded){
+  essentialTasks.push(detectGpu());
  }
-
- updateSplash('Memuat ruang kerja & perangkat…','Mendeteksi audio, GPU, dan catatan Anda…',80);
- await Promise.allSettled([loadPrefs(),loadSessions(),findDevices(),detectGpu()]);
+ await Promise.allSettled(essentialTasks);
  engine.deviceChecked=true;
  render();
  const welcomeStart=document.getElementById('wizard-start');if(welcomeStart){welcomeStart.disabled=false;welcomeStart.textContent='Mulai persiapan →';}
@@ -328,11 +306,21 @@ async function startup(){
 
  const gpuBadge=engine.hasNvidia?`NVIDIA GPU (${engine.gpu?'CUDA Siap':'Terdeteksi'})`:'Mode CPU (Hemat Daya)';
 
- if(typeof loadLocalCatalog==='function')loadLocalCatalog();
- if(typeof loadTranscriptionSizes==='function')loadTranscriptionSizes();
+ (function schedulePoll(){
+  poll().finally(()=>{
+   const fast=engine.state==='recording'||engine.state==='stopping'||state.recording;
+   setTimeout(schedulePoll,fast?180:500);
+  });
+ })();
 
- updateSplash('Menyiapkan model AI transkripsi…','Memuat model ke memori agar siap merekam…',null,gpuBadge);
+ // Load the transcription model on the splash screen so it is 100% ready the moment Beranda opens
+ updateSplash('Memuat model transkripsi…','Menyiapkan model agar langsung siap merekam…',65,gpuBadge);
  await prepareModelOnStartup(gpuBadge,{background:false});
+
+ // Non-essential checks run silently after Beranda is already open
+ if(returningUser&&hasCachedGpu&&engine.cudaDownloaded){
+  detectGpu().catch(()=>{});
+ }
 }
 
 async function activateSavedModel(){
@@ -350,7 +338,13 @@ async function loadSessions(){
  if(!meetings.some(m=>m.id===state.selected))state.selected=meetings.at(-1)?.id||null;
 }
 async function findDevices(){
- const response=await api('/devices');const speakers=response.speakers||[];
+ let response=await api('/devices');
+ let speakers=response.speakers||[];
+ if(!speakers.length){
+  await new Promise(r=>setTimeout(r,200));
+  response=await api('/devices');
+  speakers=response.speakers||[];
+ }
  engine.speakers=speakers;engine.microphones=response.microphones||[];
  engine.selectedSpeaker=speakers.find(d=>d.index===response.default)||speakers[0]||null;
  if(!engine.selectedSpeaker) window.__notelyStatus='Speaker belum ditemukan · periksa output Windows';

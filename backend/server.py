@@ -18,9 +18,12 @@ from local_models import catalog, pull_model
 
 AUDIO_EXTENSIONS = {'.wav', '.flac', '.mp3', '.m4a', '.ogg', '.mp4', '.mkv', '.webm', '.aac', '.wma'}
 
+_DEVICES_LOCK = threading.Lock()
+
 def _enumerate_devices():
     from engine.audio_capture import enumerate_devices
-    return enumerate_devices()
+    with _DEVICES_LOCK:
+        return enumerate_devices()
 
 def _diagnose_device(dev, seconds):
     from engine.audio_capture import diagnose
@@ -858,13 +861,6 @@ def main():
     server.daemon_threads=True
     server.secret=args.token;server.service=Service(args.data_root)
     if sys.stdout is not None: print('ENGINE_READY',flush=True)
-    def _bg_warm_imports():
-        try:
-            _enumerate_devices()
-            _recording_engine()
-        except Exception:
-            pass
-    threading.Thread(target=_bg_warm_imports,daemon=True,name='WarmImports').start()
     try:server.serve_forever(poll_interval=.25)
     except KeyboardInterrupt:pass
     finally:
