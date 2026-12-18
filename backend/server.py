@@ -30,9 +30,9 @@ def _recording_engine():
     from engine.recording import RecordingEngine
     return RecordingEngine
 
-def _normalize_audio(src, dst):
-    from engine.audio_import import normalize_audio
-    return normalize_audio(src, dst)
+def normalize_audio(src, dst):
+    from engine.audio_import import normalize_audio as _impl
+    return _impl(src, dst)
 
 def trim_memory():
     """Trim unused heap pages back to the Windows memory manager."""
@@ -396,7 +396,7 @@ class Service:
         session=None
         try:
             session=new_session(self.root,title)
-            info=_normalize_audio(tmp,session/'audio_komputer.flac')
+            info=normalize_audio(tmp,session/'audio_komputer.flac')
             meta=read_json(session/'metadata.json',{})
             meta.update(status='diimpor',audio=['audio_komputer.flac'],folder=folder,**info)
             (session/'metadata.json').write_text(json.dumps(meta,ensure_ascii=False),encoding='utf-8')
